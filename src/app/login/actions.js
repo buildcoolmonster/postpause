@@ -6,6 +6,7 @@ import {
   getDevTestAuthConfig,
   isOwner,
   neonAuth,
+  ownerEmail,
   verifyDevCredentials,
 } from "@/lib/auth";
 
@@ -56,7 +57,7 @@ export async function authenticate(form) {
     return { success: true };
   }
 
-  if (!auth || !process.env.POSTPAUSE_OWNER_EMAIL?.trim()) {
+  if (!auth || !ownerEmail()) {
     return { error: "Sign-in setup is incomplete. Configure Neon Auth and the workspace email." };
   }
   if (!isOwner(email)) return { error: "Use the email address configured for this workspace." };

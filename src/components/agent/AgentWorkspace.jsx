@@ -52,7 +52,7 @@ const PROMPT_SUGGESTIONS = [
   "Write an insightful LinkedIn post on creator workflows.",
 ];
 
-const DEFAULT_WELCOME = `Hello! I'm your **PostPause AI Agent** with context memory.
+const DEFAULT_WELCOME = `Hello! I'm your **Postpose AI Agent** with context memory.
 
 ### What I can help with:
 - **Viral Copy**: High-converting hooks, captions, and platform-specific hashtags.

@@ -2,10 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
-import { createNeonAuth } from "@neondatabase/auth/next/server";
+import { createNeonAuth } from "@neon/auth/next/server";
 import { prisma } from "./prisma";
 
-const DEV_SESSION_COOKIE = "postpause_dev_session";
+const DEV_SESSION_COOKIE = "postpose_dev_session";
 const DEV_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function safeEqual(a, b) {
@@ -14,14 +14,23 @@ function safeEqual(a, b) {
   return timingSafeEqual(hashA, hashB);
 }
 
+// Keep existing deployments working while they migrate environment variables.
+function setting(key) {
+  return process.env[`POSTPOSE_${key}`] ?? process.env[`POSTPAUSE_${key}`];
+}
+
+export function ownerEmail() {
+  return setting("OWNER_EMAIL")?.trim().toLowerCase();
+}
+
 export function getDevTestAuthConfig() {
   if (process.env.NODE_ENV !== "development") return null;
-  if (process.env.POSTPAUSE_DEV_TEST_LOGIN !== "true") return null;
-  const email = process.env.POSTPAUSE_DEV_TEST_EMAIL?.trim().toLowerCase();
-  const password = process.env.POSTPAUSE_DEV_TEST_PASSWORD;
-  const secret = process.env.POSTPAUSE_DEV_TEST_SECRET;
+  if (setting("DEV_TEST_LOGIN") !== "true") return null;
+  const email = setting("DEV_TEST_EMAIL")?.trim().toLowerCase();
+  const password = setting("DEV_TEST_PASSWORD");
+  const secret = setting("DEV_TEST_SECRET");
   if (!email || !password || !secret || secret.length < 32) return null;
-  const code = (process.env.POSTPAUSE_DEV_TEST_CODE || "123456").trim();
+  const code = (setting("DEV_TEST_CODE") || "123456").trim();
   return { email, password, code, secret };
 }
 
@@ -84,7 +93,7 @@ export function neonAuth() {
 
 // The scheduler also exposes the operator's shared MuAPI accounts.
 export function isOwner(email) {
-  const owner = process.env.POSTPAUSE_OWNER_EMAIL?.trim().toLowerCase();
+  const owner = ownerEmail();
   return Boolean(owner && email && owner === email.trim().toLowerCase());
 }
 

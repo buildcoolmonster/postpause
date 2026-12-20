@@ -15,7 +15,7 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const appName = config?.appName || "PostPause";
+  const appName = config?.appName || "Postpose";
   const logoLetter = appName.trim().charAt(0).toUpperCase();
 
   // Eagerly prefetch workspace/gallery routes for fast tabs

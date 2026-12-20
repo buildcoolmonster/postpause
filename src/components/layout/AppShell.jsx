@@ -22,7 +22,7 @@ import {
 } from "react-icons/fi";
 import ThemeToggle from "@/components/ThemeToggle";
 
-// Crisp white rounded mark with cobalt-blue PostPause pause bars
+// Crisp white rounded mark with cobalt-blue Postpose pause bars
 export const StudioBrandLogo = ({ className = "size-8" }) => (
   <span
     aria-hidden="true"
@@ -109,7 +109,7 @@ export default function AppShell({ children }) {
     if (pathname.startsWith("/pricing")) return "Pricing";
     if (pathname.startsWith("/login")) return "Sign In";
     if (pathname.startsWith("/signup")) return "Sign Up";
-    return "PostPause Studio";
+    return "Postpose Studio";
   };
 
   const handleCreatePost = () => {
@@ -130,7 +130,7 @@ export default function AppShell({ children }) {
   };
 
   const credits = session?.user?.credits ?? 0;
-  const workspaceName = session?.user?.name || "PostPause Studio";
+  const workspaceName = session?.user?.name || "Postpose Studio";
   const workspaceInitial = workspaceName.charAt(0).toUpperCase() || "P";
 
   // Strictly the 6 existing routes
@@ -177,7 +177,7 @@ export default function AppShell({ children }) {
           <div className="liquid-glass-sidebar flex h-full flex-col overflow-y-auto rounded-3xl p-3 text-white">
             <div className="flex items-center justify-between gap-3 px-2 py-3">
               <Link href="/" onClick={closeMobileMenu} className="flex items-center gap-2.5 font-bold tracking-tight">
-                <StudioBrandLogo /> PostPause
+                <StudioBrandLogo /> Postpose
               </Link>
               <button type="button" onClick={closeMobileMenu} aria-label="Close navigation" className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"><FiX /></button>
             </div>
@@ -212,13 +212,13 @@ export default function AppShell({ children }) {
           <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
             <Link
               href="/"
-              title="PostPause"
-              aria-label="PostPause home"
+              title="Postpose"
+              aria-label="Postpose home"
               className="flex shrink-0 items-center gap-2 transition-opacity duration-150 hover:opacity-90"
             >
               <TopBrandOrb className="size-9 lg:size-10" />
               <span className="hidden text-[14px] font-bold tracking-tight text-[#0f1e47] xl:inline dark:text-white">
-                PostPause
+                Postpose
               </span>
             </Link>
 
@@ -244,7 +244,7 @@ export default function AppShell({ children }) {
                 >
                   {active && (
                     <motion.span
-                      layoutId="postpause-topnav-active-pill"
+                      layoutId="postpose-topnav-active-pill"
                       aria-hidden="true"
                       transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 36, mass: 0.8 }}
                       className="liquid-glass-nav-active absolute inset-0 rounded-full"

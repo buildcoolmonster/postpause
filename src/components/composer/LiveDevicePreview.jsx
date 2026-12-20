@@ -27,7 +27,7 @@ export default function LiveDevicePreview({
   description = "",
   tags = "",
   mediaUrl = "",
-  accountName = "PostPause",
+  accountName = "Postpose",
   customTag = "",
   tagColor = "",
   overriddenPlatforms = [],
@@ -37,7 +37,7 @@ export default function LiveDevicePreview({
   const displayDescription = description;
   const displayMedia = mediaUrl;
   const simplePreview = platform === "calendar" || (!mediaUrl && ["youtube", "instagram", "tiktok", "pinterest"].includes(platform));
-  const displayAccount = accountName || "PostPause";
+  const displayAccount = accountName || "Postpose";
   const handle = "@" + displayAccount.toLowerCase().replace(/[^a-z0-9_]/g, "");
 
   const previewTabs = [
@@ -354,7 +354,7 @@ export default function LiveDevicePreview({
 
               {/* Likes Count */}
               <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Liked by <span className="font-bold">postpause</span> and <span className="font-bold">3,429 others</span>
+                Liked by <span className="font-bold">postpose</span> and <span className="font-bold">3,429 others</span>
               </p>
 
               {/* Post Caption */}
@@ -710,7 +710,7 @@ export default function LiveDevicePreview({
               </div>
               <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
                 <span className="px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-sm text-[10px] text-zinc-200 truncate max-w-[150px]">
-                  postpause.app
+                  postpose.app
                 </span>
                 <div className="w-6 h-6 rounded-full bg-white/90 text-zinc-950 flex items-center justify-center text-[10px] shadow">
                   <FiShare2 />

@@ -19,11 +19,11 @@ import { authenticate } from "./actions";
  * Update these constants to customize all text on the login and signup pages.
  */
 const AUTH_BRAND = {
-  name: "PostPause",
+  name: "Postpose",
   sublabel: "STUDIO",
-  copyright: "© 2026 PostPause",
+  copyright: "© 2026 Postpose",
   language: "ENG",
-  privacyNote: "By continuing, you acknowledge PostPause's Privacy Policy.",
+  privacyNote: "By continuing, you acknowledge Postpose's Privacy Policy.",
 };
 
 const AUTH_COPY = {
@@ -160,7 +160,7 @@ export default function LoginForm() {
         setNotice("Email verified. Log in to continue.");
       } else if (result.success) window.location.replace("/");
     } catch {
-      setError("Could not reach PostPause. Please try again.");
+      setError("Could not reach Postpose. Please try again.");
     } finally {
       setPending(false);
     }
@@ -359,7 +359,7 @@ export default function LoginForm() {
 
         {/* Right Showcase Column */}
         <aside
-          aria-label="PostPause Studio preview"
+          aria-label="Postpose Studio preview"
           className="relative hidden overflow-hidden rounded-[22px] border border-zinc-200/70 bg-[#eef2ff] select-none lg:flex"
         >
           <Image

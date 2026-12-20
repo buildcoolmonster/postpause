@@ -14,10 +14,10 @@ const inter = Inter({
 
 export const metadata = {
   title: {
-    default: "PostPause — AI Social Media Scheduler",
-    template: "%s | PostPause",
+    default: "Postpose — AI Social Media Scheduler",
+    template: "%s | Postpose",
   },
-  description: "Schedule, preview, and publish AI-powered content across all your social platforms with PostPause.",
+  description: "Schedule, preview, and publish AI-powered content across all your social platforms with Postpose.",
 };
 
 export default async function RootLayout({ children }) {

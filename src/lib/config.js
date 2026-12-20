@@ -1,5 +1,5 @@
 const config = {
-  appName: "PostPause",
+  appName: "Postpose",
   auth: {
     url: process.env.NEXTAUTH_URL || "http://localhost:3000",
     webhook_url: process.env.WEBHOOK_URL || process.env.NEXTAUTH_URL || "http://localhost:3000",
