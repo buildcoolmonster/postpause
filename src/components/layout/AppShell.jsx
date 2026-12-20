@@ -339,7 +339,7 @@ export default function AppShell({ children }) {
           </div>
         </header>
 
-        <header className="flex h-[60px] shrink-0 items-center gap-3 px-3 md:hidden">
+        <header className="flex h-[60px] shrink-0 items-center gap-2 px-2 min-[360px]:gap-3 min-[360px]:px-3 md:hidden">
           <button type="button" onClick={() => setMobileMenuPath(pathname)}
             className="liquid-glass-nav-capsule grid size-10 shrink-0 place-items-center rounded-full"
             aria-label="Open navigation" aria-expanded={mobileMenuOpen} aria-haspopup="dialog">

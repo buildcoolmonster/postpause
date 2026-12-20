@@ -25,7 +25,12 @@ export async function DELETE(req, { params }) {
       return NextResponse.json({ error: "This post is already publishing." }, { status: 409 });
     }
     if (demo) DemoStore.deletePost(id);
-    else await prisma.scheduledPost.delete({ where: { id } });
+    else {
+      const deleted = await prisma.scheduledPost.deleteMany({
+        where: { id, userId: post.userId, status: post.status, updatedAt: post.updatedAt },
+      });
+      if (!deleted.count) return NextResponse.json({ error: "Post changed. Refresh and retry." }, { status: 409 });
+    }
 
     return NextResponse.json({ success: true, message: "Post deleted" });
   } catch (error) {
@@ -75,6 +80,9 @@ export async function PATCH(req, { params }) {
       if (body[key] !== undefined) data[key] = body[key];
     }
 
+    const version = { id, userId: post.userId, status: post.status, updatedAt: post.updatedAt };
+    const conflict = () => NextResponse.json({ error: "Post changed. Refresh and retry." }, { status: 409 });
+    let claimed = false;
     if (body.status === "draft") {
       data.status = "draft";
       data.error = null;
@@ -82,7 +90,22 @@ export async function PATCH(req, { params }) {
       if (platform === CALENDAR_ONLY) {
         return NextResponse.json({ error: "Choose a channel to publish externally." }, { status: 400 });
       }
-      Object.assign(data, await submitPost({ ...post, ...data }), { scheduledAt: new Date() });
+      if (!demo) {
+        const claim = await prisma.scheduledPost.updateMany({
+          where: version,
+          data: { status: "processing", requestId: null },
+        });
+        if (!claim.count) return conflict();
+        claimed = true;
+      }
+      try {
+        Object.assign(data, await submitPost({ ...post, ...data }), { scheduledAt: new Date() });
+      } catch (error) {
+        if (claimed) await prisma.scheduledPost.update({
+          where: { id }, data: { status: "failed", error: error.message },
+        });
+        throw error;
+      }
     } else if (body.scheduledAt) {
       data.scheduledAt = new Date(body.scheduledAt);
       if (!(data.scheduledAt > new Date())) {
@@ -92,9 +115,12 @@ export async function PATCH(req, { params }) {
       data.error = null;
     }
 
-    const updated = demo
-      ? DemoStore.updatePost(id, data)
-      : await prisma.scheduledPost.update({ where: { id }, data });
+    if (demo) return NextResponse.json(DemoStore.updatePost(id, data));
+    const [updated] = await prisma.scheduledPost.updateManyAndReturn({
+      where: claimed ? { id, status: "processing", requestId: null } : version,
+      data,
+    });
+    if (!updated) return conflict();
     return NextResponse.json(updated);
   } catch (error) {
     console.error("[PATCH_POST_ERROR]", error);

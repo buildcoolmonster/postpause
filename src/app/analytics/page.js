@@ -187,6 +187,12 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Overview KPI Cards */}
+      {analyticsData?.missingMetrics && (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Some posts lack performance data. Totals include only metrics returned at publication.
+          A zero may mean the platform did not report that metric.
+        </p>
+      )}
       <MetricsSummaryCards
         kpis={analyticsData?.kpis}
         loading={loading}

@@ -49,7 +49,7 @@ export default function MetricsSummaryCards({
   const cards = [
     {
       id: "reach",
-      title: "Impressions",
+      title: "Reach",
       value: kpis?.totalReach?.formatted ?? "0",
       change: kpis?.totalReach?.change ?? "0%",
       isPositive: kpis?.totalReach?.isPositive ?? true,

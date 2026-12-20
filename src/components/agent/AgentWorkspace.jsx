@@ -392,13 +392,15 @@ export default function AgentWorkspace() {
   const userScrolledUpRef = useRef(false);
   const rafRef = useRef(null);
 
-  // Responsive initial panel defaults on mount
+  // Reset the side panels only when crossing a layout breakpoint.
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const wide = window.matchMedia("(min-width: 80rem)");
     const syncLayout = () => {
-      if (window.innerWidth < 1024) {
+      if (!desktop.matches) {
         setHistoryOpen(false);
         setChannelsOpen(false);
-      } else if (window.innerWidth >= 1280) {
+      } else if (wide.matches) {
         setHistoryOpen(true);
         setChannelsOpen(true);
       } else {
@@ -407,6 +409,12 @@ export default function AgentWorkspace() {
       }
     };
     queueMicrotask(syncLayout);
+    desktop.addEventListener("change", syncLayout);
+    wide.addEventListener("change", syncLayout);
+    return () => {
+      desktop.removeEventListener("change", syncLayout);
+      wide.removeEventListener("change", syncLayout);
+    };
   }, []);
 
   // Fetch connected accounts

@@ -99,9 +99,9 @@ export default function GrowthChart({ series = [], loading = false }) {
         </div>
 
         {/* Segmented Metric Toggle */}
-        <div className="liquid-glass-pill flex max-w-full items-center self-start overflow-x-auto rounded-[10px] p-0.5 md:self-auto">
+        <div className="liquid-glass-pill flex max-w-full flex-wrap items-center self-start rounded-[10px] p-0.5 md:self-auto">
           {[
-            { key: "reach", label: "Reach & Views" },
+            { key: "reach", label: "Impressions" },
             { key: "engagement", label: "Engagement Rate" },
             { key: "interactions", label: "Interactions" },
           ].map((tab) => (
@@ -122,7 +122,7 @@ export default function GrowthChart({ series = [], loading = false }) {
       </div>
 
       {/* Platform Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      <div className={metricMode === "reach" ? "flex flex-wrap items-center gap-1.5 pb-0.5" : "hidden"}>
         {PLATFORM_FILTERS.map((plat) => {
           const Icon = plat.Icon;
           const isSelected = selectedPlatform === plat.key;
@@ -145,6 +145,16 @@ export default function GrowthChart({ series = [], loading = false }) {
       </div>
 
       {/* Chart Canvas (Horizontally scrollable on narrow screens) */}
+      {allZero && !loading ? (
+        <div className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-zinc-200 p-4 text-center dark:border-zinc-700">
+          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+            No activity recorded for this period
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Try a different date range or metric.
+          </p>
+        </div>
+      ) : (
       <div className="relative overflow-x-auto select-none">
         <div className="relative min-w-[560px]">
           <svg
@@ -272,7 +282,7 @@ export default function GrowthChart({ series = [], loading = false }) {
                       ? "Eng. Rate"
                       : metricMode === "interactions"
                       ? "Interactions"
-                      : "Reach"}
+                      : "Impressions"}
                   </span>
                   <span className="font-mono font-semibold text-zinc-900 dark:text-white">
                     {metricMode === "engagement"
@@ -290,20 +300,9 @@ export default function GrowthChart({ series = [], loading = false }) {
             </div>
           )}
 
-          {allZero && !loading && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-[#1a1919]/50">
-              <div className="rounded-xl border border-[#e5e7eb] bg-white px-4 py-3 text-center shadow-sm dark:border-[#333333] dark:bg-[#222222]">
-                <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
-                  No activity recorded for this period
-                </p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">
-                  Published posts will plot live reach and engagement here.
-                </p>
-              </div>
-            </div>
-          )}
         </div>
       </div>
+      )}
     </div>
   );
 }

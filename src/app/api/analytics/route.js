@@ -6,24 +6,8 @@ import config from "@/lib/config";
 import { SocialAccountStore } from "@/lib/integrations/social-manager";
 
 function extractMetrics(post) {
-  let impressions = 0;
-  let likes = 0;
-  let comments = 0;
-  let shares = 0;
-  let clicks = 0;
-
-  if (post.publishResult) {
-    try {
-      const parsed = typeof post.publishResult === "string" ? JSON.parse(post.publishResult) : post.publishResult;
-      impressions = Number(parsed.views || parsed.impressions || 0);
-      likes = Number(parsed.likes || 0);
-      comments = Number(parsed.comments || 0);
-      shares = Number(parsed.shares || 0);
-      clicks = Number(parsed.clicks || 0);
-    } catch (_) {}
-  }
-
-  const reach = impressions > 0 ? Math.floor(impressions * 0.85) : 0;
+  const { impressions = post.publishResult?.views ?? 0, reach = 0,
+    likes = 0, comments = 0, shares = 0, clicks = 0 } = post.publishResult ?? {};
   const totalInteractions = likes + comments + shares + clicks;
   const engagementRate = impressions > 0 ? Number(((totalInteractions / impressions) * 100).toFixed(2)) : 0;
 
@@ -153,7 +137,7 @@ export async function GET(req) {
       (p) => p.status === "completed"
     );
 
-    // Enrich posts with genuine real-time metrics
+    // Metrics are snapshots from the publish response when available.
     const enrichedCurrentPosts = currentPublished.map((post) => {
       const metrics = extractMetrics(post);
       return {
@@ -190,7 +174,7 @@ export async function GET(req) {
         ? Number(((prevInteractions / prevImpressions) * 100).toFixed(2))
         : 0;
 
-    const reachDelta = calcDelta(totalReach, prevImpressions > 0 ? Math.floor(prevImpressions * 0.85) : 0);
+    const reachDelta = calcDelta(totalReach, enrichedPrevPosts.reduce((sum, p) => sum + p.reach, 0));
     const engagementDelta = calcDelta(avgEngagementRate, prevEngagementRate);
     const publishedDelta = calcDelta(currentPublished.length, prevPublished.length);
     const channelsDelta = { change: "0%", isPositive: true };
@@ -234,7 +218,7 @@ export async function GET(req) {
         const plat = (p.platform || "youtube").toLowerCase();
         const normPlat = plat === "x" || plat === "twitter" ? "x_twitter" : plat;
         if (platBreakdown[normPlat] !== undefined) {
-          platBreakdown[normPlat] += p.impressions || (p.status === "completed" ? 1 : 0);
+          platBreakdown[normPlat] += p.impressions;
         }
       });
 
@@ -259,13 +243,15 @@ export async function GET(req) {
     });
 
     // Real sparkline points from time-series
-    const reachSpark = growthSeries.map((p) => p.impressions);
+    const reachSpark = growthSeries.map((p) => p.reach);
     const engagementSpark = growthSeries.map((p) => p.engagementRate);
     const audienceSpark = growthSeries.map(() => totalChannels);
     const publishedSpark = growthSeries.map((p) => p.postsCount);
 
     return NextResponse.json({
       range,
+      missingMetrics: currentPublished.some(p => p.publishResult?.reach == null ||
+        (p.publishResult?.impressions == null && p.publishResult?.views == null)),
       kpis: {
         totalReach: {
           value: totalReach,

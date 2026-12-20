@@ -7,6 +7,7 @@ async function triggerMuApiPublish(platform, payload) {
   const { endpoint, body } = buildPublishRequest(platform, payload);
   const res = await fetch(endpoint, {
     method: "POST",
+    signal: AbortSignal.timeout(12000),
     headers: {
       "Content-Type": "application/json",
       "x-api-key": apiKey
@@ -22,7 +23,7 @@ async function triggerMuApiPublish(platform, payload) {
   const data = await res.json();
   const requestId = data.request_id || data.id;
   if (!requestId) throw new Error("No publishing request ID received.");
-  return requestId;
+  return String(requestId);
 }
 
 export async function submitPost(post) {
@@ -36,11 +37,13 @@ export async function submitPost(post) {
   if (!accountId || accountId === 101) {
     const response = await fetch("https://muapi.ai/api/social/accounts", {
       headers: { "x-api-key": config.ai.apiKey },
+      signal: AbortSignal.timeout(5000),
     });
     const accounts = response.ok ? await response.json() : [];
     const platform = post.platform.replace("x_twitter", "x").replace("twitter", "x");
     const match = accounts.find(a => a.platform_name?.toLowerCase() === platform);
-    if (match) accountId = Number(match.id);
+    if (!match) throw new Error("No connected account found for this channel.");
+    accountId = Number(match.id);
   }
 
   await UserService.deductCredits(post.userId, cost);
