@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { getVerifiedSession } from "@/lib/auth";
 import LoginForm from "./login/LoginForm";
 import { Inter } from "next/font/google";
@@ -14,10 +15,10 @@ const inter = Inter({
 
 export const metadata = {
   title: {
-    default: "Postpose — AI Social Media Scheduler",
-    template: "%s | Postpose",
+    default: `${APP_NAME} — AI Social Media Scheduler`,
+    template: `%s | ${APP_NAME}`,
   },
-  description: "Schedule, preview, and publish AI-powered content across all your social platforms with Postpose.",
+  description: `Schedule, preview, and publish AI-powered content across all your social platforms with ${APP_NAME}.`,
 };
 
 export default async function RootLayout({ children }) {

@@ -1,5 +1,5 @@
 // In-memory fallback store when database is unreachable (starts empty, only holds real user posts)
-const fallbackPosts = globalThis.postposeDemoPosts ??= [];
+const fallbackPosts = globalThis.postPauseDemoPosts ??= [];
 
 export const DemoStore = {
   getPosts: () => [...fallbackPosts],

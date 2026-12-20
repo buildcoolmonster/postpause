@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useSession, signIn } from "@/lib/session-client";
 import { useEffect, useState, useCallback } from "react";
 import {
@@ -228,7 +229,7 @@ export default function WorkspaceDashboard() {
         <div className="max-w-2xl space-y-6 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#dce4ff] bg-[#eef3ff] px-3 py-1 text-xs font-medium text-[#3451e5] dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400">
             <FaRocket className="text-[11px]" />
-            <span>Postpose Social Scheduling Studio</span>
+            <span>{APP_NAME} Social Scheduling Studio</span>
           </div>
 
           <h1 className="text-3xl leading-tight font-bold tracking-tight text-zinc-900 sm:text-5xl dark:text-zinc-100">

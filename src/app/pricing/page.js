@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useSession } from "@/lib/session-client";
 import { useState } from "react";
 import { FaCheck, FaInfoCircle } from "react-icons/fa";
@@ -7,7 +8,7 @@ import axios from "axios";
 import toast from "react-hot-toast";
 
 const PLANS = [
-  { id: "basic", name: "Basic Pack", price: "$5", credits: 100, description: "Perfect for trying Postpose AI drafts and scheduling across your channels." },
+  { id: "basic", name: "Basic Pack", price: "$5", credits: 100, description: `Perfect for trying ${APP_NAME} AI drafts and scheduling across your channels.` },
   { id: "standard", name: "Standard Pack", price: "$10", credits: 250, description: "Ideal for creators publishing consistently with AI-assisted content." },
   { id: "pro", name: "Professional Pack", price: "$20", credits: 600, description: "Built for power users managing batch campaigns and multi-channel queues.", popular: true },
   { id: "business", name: "Business Pack", price: "$50", credits: 2000, description: "Maximum value pack for agency teams and high-volume publishing." }
@@ -19,7 +20,7 @@ export default function Pricing() {
 
   const handleCheckout = async (planId) => {
     if (status !== "authenticated") {
-      toast.error("You must sign in to purchase Postpose credit packages.");
+      toast.error(`You must sign in to purchase ${APP_NAME} credit packages.`);
       return;
     }
 
@@ -47,14 +48,14 @@ export default function Pricing() {
           <div className="liquid-glass-pill mb-1 inline-flex items-center gap-2 rounded-full border-[#3451e5]/20 px-3.5 py-1.5">
             <FaInfoCircle className="text-xs text-[#3451e5] dark:text-[#7c95ff]" />
             <span className="text-[10px] font-bold tracking-widest text-[#3451e5] uppercase dark:text-[#7c95ff]">
-              Postpose Pricing
+              {APP_NAME} Pricing
             </span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-[#0f1e47] sm:text-4xl dark:text-white">
             Credit Packs
           </h1>
           <p className="mx-auto max-w-lg text-xs leading-relaxed text-zinc-600 sm:text-sm dark:text-zinc-400">
-            Purchase flexible Postpose credit packages for AI content generation, smart scheduling, and multi-channel publishing.
+            Purchase flexible {APP_NAME} credit packages for AI content generation, smart scheduling, and multi-channel publishing.
           </p>
         </div>
 
@@ -86,7 +87,7 @@ export default function Pricing() {
                 </div>
 
                 <div className="rounded-xl border border-[#3451e5]/20 bg-[#eef3ff] p-3 text-center text-xs font-bold text-[#3451e5] dark:border-[#4f6df9]/30 dark:bg-[#3451e5]/15 dark:text-[#8ea5ff]">
-                  {plan.credits} Postpose Credits
+                  {plan.credits} {APP_NAME} Credits
                 </div>
 
                 <p className="min-h-[3rem] text-xs leading-relaxed font-medium text-zinc-600 dark:text-zinc-400">

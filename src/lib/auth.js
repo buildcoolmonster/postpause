@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { createNeonAuth } from "@neon/auth/next/server";
 import { prisma } from "./prisma";
 
-const DEV_SESSION_COOKIE = "postpose_dev_session";
+const DEV_SESSION_COOKIE = "postpause_dev_session";
 const DEV_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function safeEqual(a, b) {
@@ -16,7 +16,7 @@ function safeEqual(a, b) {
 
 // Keep existing deployments working while they migrate environment variables.
 function setting(key) {
-  return process.env[`POSTPOSE_${key}`] ?? process.env[`POSTPAUSE_${key}`];
+  return process.env[`POSTPAUSE_${key}`] ?? process.env[`POSTPOSE_${key}`];
 }
 
 export function ownerEmail() {

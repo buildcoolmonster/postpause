@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useId, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -19,11 +20,11 @@ import { authenticate } from "./actions";
  * Update these constants to customize all text on the login and signup pages.
  */
 const AUTH_BRAND = {
-  name: "Postpose",
+  name: APP_NAME,
   sublabel: "STUDIO",
-  copyright: "© 2026 Postpose",
+  copyright: `© ${new Date().getFullYear()} ${APP_NAME}`,
   language: "ENG",
-  privacyNote: "By continuing, you acknowledge Postpose's Privacy Policy.",
+  privacyNote: `By continuing, you acknowledge ${APP_NAME}'s Privacy Policy.`,
 };
 
 const AUTH_COPY = {
@@ -160,7 +161,7 @@ export default function LoginForm() {
         setNotice("Email verified. Log in to continue.");
       } else if (result.success) window.location.replace("/");
     } catch {
-      setError("Could not reach Postpose. Please try again.");
+      setError(`Could not reach ${APP_NAME}. Please try again.`);
     } finally {
       setPending(false);
     }
@@ -359,7 +360,7 @@ export default function LoginForm() {
 
         {/* Right Showcase Column */}
         <aside
-          aria-label="Postpose Studio preview"
+          aria-label={`${APP_NAME} Studio preview`}
           className="relative hidden overflow-hidden rounded-[22px] border border-zinc-200/70 bg-[#eef2ff] select-none lg:flex"
         >
           <Image

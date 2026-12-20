@@ -1,6 +1,6 @@
 {
-  "name": "postpose",
-  "version": "0.2.2",
+  "name": "postpause",
+  "version": "0.2.3",
   "private": true,
   "scripts": {
     "dev": "next dev",

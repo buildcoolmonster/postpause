@@ -7,16 +7,15 @@ import { usePathname } from "next/navigation";
 import { IoClose, IoMenu } from "react-icons/io5";
 import { FiMoon, FiSun, FiLogOut, FiDollarSign, FiPlus, FiUser } from "react-icons/fi";
 import { SiVercel } from "react-icons/si";
-import config from "@/lib/config";
+import { APP_NAME, REPOSITORY_URL } from "@/lib/brand";
+
+const deployUrl = `https://vercel.com/new/clone?repository-url=${encodeURIComponent(REPOSITORY_URL)}`;
 
 export default function Navbar() {
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-
-  const appName = config?.appName || "Postpose";
-  const logoLetter = appName.trim().charAt(0).toUpperCase();
 
   // Eagerly prefetch workspace/gallery routes for fast tabs
   useEffect(() => {
@@ -40,11 +39,12 @@ export default function Navbar() {
         
         {/* Logo and Brand Title (Visible at all times) */}
         <Link href="/" className="flex items-center gap-2.5 transition-transform hover:scale-[1.02] active:scale-95">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#4f6df9] to-[#3451e5] text-white font-extrabold text-lg shadow-md shadow-[#3451e5]/30">
-            {logoLetter}
+          <div aria-hidden="true" className="flex h-9 w-9 items-center justify-center gap-1 rounded-lg bg-gradient-to-br from-[#4f6df9] to-[#3451e5] text-white font-extrabold text-lg shadow-md shadow-[#3451e5]/30">
+            <span className="h-4 w-1 rounded-full bg-white" />
+            <span className="h-4 w-1 rounded-full bg-white" />
           </div>
           <span className="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-100 to-indigo-300 text-nowrap">
-            {appName}
+            {APP_NAME}
           </span>
         </Link>
 
@@ -74,7 +74,7 @@ export default function Navbar() {
           
           {/* Vercel Deploy Button */}
           <a
-            href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FSamurAIGPT%2Fcommon-saas-template"
+            href={deployUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 rounded-full border border-divider px-4 py-1.5 text-xs font-bold text-secondary-text hover:text-primary-text hover:bg-bg-card transition-colors shadow-sm"
@@ -185,7 +185,7 @@ export default function Navbar() {
 
             {/* Vercel Deploy in Mobile menu */}
             <a
-              href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FSamurAIGPT%2Fcommon-saas-template"
+              href={deployUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex w-full items-center justify-center gap-2 rounded-full border border-divider py-3 text-xs font-bold text-secondary-text hover:text-primary-text hover:bg-bg-card transition-all"

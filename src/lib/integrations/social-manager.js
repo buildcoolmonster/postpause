@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 /**
  * Social Media Integrations Manager
  * Central registry and dispatcher for all supported social platforms.
@@ -127,7 +128,7 @@ let fallbackAccounts = [
     id: 101,
     platform: 1,
     platform_name: "youtube",
-    account_name: "Postpose YouTube",
+    account_name: `${APP_NAME} YouTube`,
     platform_user_id: "UC_demo_yt_101",
     connected_at: new Date(Date.now() - 86400000 * 5).toISOString(),
     status: "active"
@@ -136,8 +137,8 @@ let fallbackAccounts = [
     id: 102,
     platform: 2,
     platform_name: "tiktok",
-    account_name: "Postpose TikTok",
-    platform_user_id: "@postpose_tiktok",
+    account_name: `${APP_NAME} TikTok`,
+    platform_user_id: "@postpause_tiktok",
     connected_at: new Date(Date.now() - 86400000 * 3).toISOString(),
     status: "active"
   },
@@ -145,7 +146,7 @@ let fallbackAccounts = [
     id: 103,
     platform: 4,
     platform_name: "x_twitter",
-    account_name: "Postpose (@postpose)",
+    account_name: `${APP_NAME} (@postpause)`,
     platform_user_id: "148920194820",
     connected_at: new Date(Date.now() - 86400000 * 2).toISOString(),
     status: "active"
@@ -154,7 +155,7 @@ let fallbackAccounts = [
     id: 104,
     platform: 3,
     platform_name: "instagram",
-    account_name: "postpose_official",
+    account_name: "postpause_official",
     platform_user_id: "ig_business_104",
     connected_at: new Date(Date.now() - 86400000).toISOString(),
     status: "active"

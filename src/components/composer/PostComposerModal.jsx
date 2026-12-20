@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useState, useRef, useEffect } from "react";
 import {
   FaYoutube,
@@ -40,7 +41,7 @@ import AiPostWriter from "./AiPostWriter";
 import CustomSelect from "@/components/ui/CustomSelect";
 
 const TAG_COLOR_PALETTE = [
-  "#3451e5", // Postpose Cobalt
+  "#3451e5", // PostPause Cobalt
   "#10b981", // Emerald
   "#f59e0b", // Amber
   "#06b6d4", // Cyan
@@ -329,7 +330,7 @@ function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = fals
   const activeAccounts = connectedAccounts.filter(a => getPlatformKey(a) === activePreviewPlatform);
   const account = activeAccounts.find(a => a.id === platformAccountMap[activePreviewPlatform]) || activeAccounts[0];
   const accountId = String(account?.id || initialPost?.accountId || 101);
-  const accountName = account?.account_name || initialPost?.accountName || "Postpose";
+  const accountName = account?.account_name || initialPost?.accountName || APP_NAME;
 
   // Connected vs Unconnected platforms
   const connectedPlatformKeys = new Set(connectedAccounts.map(getPlatformKey));

@@ -1,5 +1,6 @@
+import { APP_NAME } from "@/lib/brand";
 const config = {
-  appName: "Postpose",
+  appName: APP_NAME,
   auth: {
     url: process.env.NEXTAUTH_URL || "http://localhost:3000",
     webhook_url: process.env.WEBHOOK_URL || process.env.NEXTAUTH_URL || "http://localhost:3000",
