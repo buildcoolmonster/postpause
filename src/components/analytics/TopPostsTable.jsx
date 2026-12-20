@@ -1,48 +1,41 @@
 "use client";
 
 import React, { useState } from "react";
-import { 
-  FaYoutube, 
-  FaInstagram, 
-  FaFacebook, 
-  FaLinkedin 
-} from "react-icons/fa";
+import { FaYoutube, FaInstagram, FaFacebook, FaLinkedin } from "react-icons/fa";
 import { FaXTwitter, FaThreads } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
-import { 
-  FiAward, 
-  FiSearch, 
-  FiArrowUp, 
-  FiArrowDown, 
-  FiExternalLink, 
-  FiRepeat, 
-  FiThumbsUp, 
+import {
+  FiSearch,
+  FiArrowUp,
+  FiArrowDown,
+  FiExternalLink,
+  FiRepeat,
+  FiThumbsUp,
   FiMessageCircle,
-  FiZap
 } from "react-icons/fi";
 
 const PLATFORM_ICONS = {
-  youtube: { Icon: FaYoutube, color: "text-red-500", bg: "bg-red-500/10 text-red-500 border-red-500/20", label: "YouTube" },
-  tiktok: { Icon: SiTiktok, color: "text-cyan-400", bg: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20", label: "TikTok" },
-  instagram: { Icon: FaInstagram, color: "text-pink-500", bg: "bg-pink-500/10 text-pink-500 border-pink-500/20", label: "Instagram" },
-  x_twitter: { Icon: FaXTwitter, color: "text-sky-400", bg: "bg-sky-500/10 text-sky-400 border-sky-500/20", label: "X" },
-  facebook: { Icon: FaFacebook, color: "text-blue-600", bg: "bg-blue-600/10 text-blue-600 border-blue-600/20", label: "Facebook" },
-  linkedin: { Icon: FaLinkedin, color: "text-blue-500", bg: "bg-blue-500/10 text-blue-500 border-blue-500/20", label: "LinkedIn" },
-  threads: { Icon: FaThreads, color: "text-purple-400", bg: "bg-purple-500/10 text-purple-400 border-purple-500/20", label: "Threads" },
+  youtube: { Icon: FaYoutube, color: "text-red-500", label: "YouTube" },
+  tiktok: { Icon: SiTiktok, color: "text-zinc-900 dark:text-zinc-100", label: "TikTok" },
+  instagram: { Icon: FaInstagram, color: "text-pink-500", label: "Instagram" },
+  x_twitter: { Icon: FaXTwitter, color: "text-zinc-900 dark:text-zinc-100", label: "X" },
+  facebook: { Icon: FaFacebook, color: "text-blue-600", label: "Facebook" },
+  linkedin: { Icon: FaLinkedin, color: "text-blue-600", label: "LinkedIn" },
+  threads: { Icon: FaThreads, color: "text-zinc-800 dark:text-zinc-200", label: "Threads" },
 };
 
-export default function TopPostsTable({ posts = [], onRepurpose = null, loading = false }) {
+export default function TopPostsTable({ posts = [], onRepurpose = null }) {
   const [searchTerm, setSearchTerm] = useState("");
-  const [sortField, setSortField] = useState("impressions"); // "impressions", "engagementRate", "likes", "comments"
+  const [sortField, setSortField] = useState("impressions");
   const [sortAsc, setSortAsc] = useState(false);
 
-  // Filter and sort
   const filteredPosts = posts.filter((p) => {
     const term = searchTerm.toLowerCase();
-    const titleMatch = (p.title || "").toLowerCase().includes(term);
-    const descMatch = (p.description || "").toLowerCase().includes(term);
-    const platMatch = (p.platform || "").toLowerCase().includes(term);
-    return titleMatch || descMatch || platMatch;
+    return (
+      (p.title || "").toLowerCase().includes(term) ||
+      (p.description || "").toLowerCase().includes(term) ||
+      (p.platform || "").toLowerCase().includes(term)
+    );
   });
 
   const sortedPosts = [...filteredPosts].sort((a, b) => {
@@ -50,7 +43,6 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
     let bVal = b[sortField] ?? 0;
     if (typeof aVal === "string") aVal = aVal.toLowerCase();
     if (typeof bVal === "string") bVal = bVal.toLowerCase();
-
     if (aVal < bVal) return sortAsc ? -1 : 1;
     if (aVal > bVal) return sortAsc ? 1 : -1;
     return 0;
@@ -66,89 +58,84 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
   };
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#141414] shadow-xs space-y-4">
-      {/* Table Header and Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800/80">
+    <div className="liquid-glass-card space-y-4 rounded-2xl p-5">
+      {/* Table Header & Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <FiAward className="text-amber-500 text-base" />
-            <span>Top-Performing Content Leaderboard</span>
+          <h3 className="text-[14px] font-semibold text-zinc-900 dark:text-white">
+            Published Posts
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Ranked by engagement velocity, audience reach, and virality score
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            A breakdown of your latest post impressions and engagement.
           </p>
         </div>
 
-        {/* Search Input */}
         <div className="relative w-full sm:w-64">
-          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs" />
+          <FiSearch className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search top posts..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-700 transition-colors shadow-2xs"
+            placeholder="Search posts..."
+            className="h-9 w-full rounded-[9px] border border-[#e7e9ec] bg-white pr-3 pl-8 text-xs text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[#3451e5] focus:ring-2 focus:ring-[#3451e5]/10 dark:border-[#2e2e2e] dark:bg-[#201f1f] dark:text-white"
           />
         </div>
       </div>
 
-      {/* Table Body */}
+      {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-zinc-200 dark:border-zinc-800/80 text-[11px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider select-none font-semibold">
-              <th className="py-2.5 px-3 w-12 text-center">Rank</th>
-              <th className="py-2.5 px-3">Post Content</th>
-              <th className="py-2.5 px-3">Channel</th>
+            <tr className="border-y border-[#eceef0] text-[11px] font-medium text-zinc-500 select-none dark:border-[#282828] dark:text-zinc-400">
+              <th className="px-3 py-2.5">Post</th>
+              <th className="px-3 py-2.5">Channel</th>
               <th
-                className="py-2.5 px-3 cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200"
+                className="cursor-pointer px-3 py-2.5 hover:text-zinc-900 dark:hover:text-white"
                 onClick={() => handleSortToggle("impressions")}
               >
-                <div className="flex items-center gap-1">
-                  <span>Impressions</span>
-                  {sortField === "impressions" && (
-                    sortAsc ? <FiArrowUp className="text-[10px]" /> : <FiArrowDown className="text-[10px]" />
-                  )}
-                </div>
+                <span className="inline-flex items-center gap-1">
+                  Impressions
+                  {sortField === "impressions" &&
+                    (sortAsc ? <FiArrowUp className="size-3" /> : <FiArrowDown className="size-3" />)}
+                </span>
               </th>
               <th
-                className="py-2.5 px-3 cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200"
+                className="cursor-pointer px-3 py-2.5 hover:text-zinc-900 dark:hover:text-white"
                 onClick={() => handleSortToggle("engagementRate")}
               >
-                <div className="flex items-center gap-1">
-                  <span>Engagement</span>
-                  {sortField === "engagementRate" && (
-                    sortAsc ? <FiArrowUp className="text-[10px]" /> : <FiArrowDown className="text-[10px]" />
-                  )}
-                </div>
+                <span className="inline-flex items-center gap-1">
+                  Engagement
+                  {sortField === "engagementRate" &&
+                    (sortAsc ? <FiArrowUp className="size-3" /> : <FiArrowDown className="size-3" />)}
+                </span>
               </th>
               <th
-                className="py-2.5 px-3 cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200"
+                className="cursor-pointer px-3 py-2.5 hover:text-zinc-900 dark:hover:text-white"
                 onClick={() => handleSortToggle("likes")}
               >
-                <div className="flex items-center gap-1">
-                  <span>Interactions</span>
-                  {sortField === "likes" && (
-                    sortAsc ? <FiArrowUp className="text-[10px]" /> : <FiArrowDown className="text-[10px]" />
-                  )}
-                </div>
+                <span className="inline-flex items-center gap-1">
+                  Interactions
+                  {sortField === "likes" &&
+                    (sortAsc ? <FiArrowUp className="size-3" /> : <FiArrowDown className="size-3" />)}
+                </span>
               </th>
-              <th className="py-2.5 px-3 text-right">Actions</th>
+              <th className="px-3 py-2.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/60">
+
+          <tbody className="divide-y divide-[#eceef0] dark:divide-[#262626]">
             {sortedPosts.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center">
-                  <div className="flex flex-col items-center justify-center max-w-sm mx-auto space-y-2">
-                    <div className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400">
-                      <FiSearch className="text-sm" />
+                <td colSpan={6} className="py-12 text-center">
+                  <div className="mx-auto flex max-w-sm flex-col items-center space-y-1.5">
+                    <div className="flex size-9 items-center justify-center rounded-full bg-[#f5f6f7] text-zinc-400 dark:bg-zinc-800">
+                      <FiSearch className="size-4" />
                     </div>
-                    <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                    <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                       No posts found for this period
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Scheduled and published posts will appear here with live impressions, engagement rates, and platform delivery status.
+                    <p className="text-[11px] text-zinc-500">
+                      Scheduled and published posts will appear here with impressions and engagement.
                     </p>
                   </div>
                 </td>
@@ -162,91 +149,50 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                 return (
                   <tr
                     key={post.id || idx}
-                    className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors group"
+                    className="transition-colors hover:bg-[#fafbfc] dark:hover:bg-[#202020]"
                   >
-                    {/* Rank Number */}
-                    <td className="py-3 px-3 text-center">
-                      <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-bold text-xs ${
-                          idx === 0
-                            ? "bg-amber-400/20 text-amber-500 border border-amber-400/40 shadow-xs"
-                            : idx === 1
-                            ? "bg-slate-300/20 text-slate-400 border border-slate-400/40"
-                            : idx === 2
-                            ? "bg-amber-700/20 text-amber-700 dark:text-amber-500 border border-amber-700/30"
-                            : "text-zinc-400 font-mono"
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                    </td>
-
-                    {/* Content Thumbnail & Title */}
-                    <td className="py-3 px-3 min-w-[260px] max-w-sm">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 relative shadow-2xs">
-                          {post.mediaUrl ? (
-                            <img
-                              src={post.mediaUrl}
-                              alt={post.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-zinc-400">
-                              <Icon className="text-sm opacity-50" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate group-hover:text-[#612bd3] dark:group-hover:text-[#a78bfa] transition-colors">
-                            {post.title}
-                          </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                            {post.description || "No caption provided"}
-                          </p>
-                        </div>
+                    <td className="min-w-[260px] max-w-sm px-3 py-3">
+                      <div className="rounded-lg border border-[#e3eaff] bg-[#f4f7ff] px-3 py-2 dark:border-blue-500/20 dark:bg-blue-950/20">
+                        <p className="truncate font-semibold text-zinc-900 dark:text-white">
+                          {post.title || post.description || "Untitled Post"}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {post.title && post.description}
+                        </p>
                       </div>
                     </td>
 
-                    {/* Channel Badge */}
-                    <td className="py-3 px-3 shrink-0 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${platInfo.bg}`}
-                      >
-                        <Icon className="text-xs" />
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        <Icon className={`size-3.5 ${platInfo.color}`} />
                         <span>{platInfo.label}</span>
                       </span>
                     </td>
 
-                    {/* Impressions */}
-                    <td className="py-3 px-3 whitespace-nowrap font-mono font-bold text-zinc-900 dark:text-white">
+                    <td className="px-3 py-3 font-mono font-medium whitespace-nowrap text-zinc-900 tabular-nums dark:text-white">
                       {(post.impressions || 0).toLocaleString()}
                     </td>
 
-                    {/* Engagement Rate */}
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono font-bold text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <FiZap className="text-[10px]" />
-                        <span>{post.engagementRate || 0}%</span>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className="inline-flex rounded-md border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        {post.engagementRate || 0}%
                       </span>
                     </td>
 
-                    {/* Likes & Comments */}
-                    <td className="py-3 px-3 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
-                      <div className="flex items-center gap-3 text-xs">
+                    <td className="px-3 py-3 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
+                      <div className="flex items-center gap-3 font-mono text-[11px]">
                         <span className="flex items-center gap-1" title="Likes">
-                          <FiThumbsUp className="text-[11px] text-zinc-400" />
-                          <span>{(post.likes || 0).toLocaleString()}</span>
+                          <FiThumbsUp className="size-3 text-zinc-400" />
+                          {(post.likes || 0).toLocaleString()}
                         </span>
                         <span className="flex items-center gap-1" title="Comments">
-                          <FiMessageCircle className="text-[11px] text-zinc-400" />
-                          <span>{(post.comments || 0).toLocaleString()}</span>
+                          <FiMessageCircle className="size-3 text-zinc-400" />
+                          {(post.comments || 0).toLocaleString()}
                         </span>
                       </div>
                     </td>
 
-                    {/* Actions: Repurpose with AI */}
-                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -254,24 +200,32 @@ export default function TopPostsTable({ posts = [], onRepurpose = null, loading 
                             if (onRepurpose) {
                               onRepurpose(post);
                             } else {
-                              window.location.href = `/?repurpose=${encodeURIComponent(post.id || "")}&title=${encodeURIComponent(post.title || "")}&desc=${encodeURIComponent(post.description || "")}`;
+                              window.location.href = `/?repurpose=${encodeURIComponent(
+                                post.id || ""
+                              )}&title=${encodeURIComponent(post.title || "")}&desc=${encodeURIComponent(
+                                post.description || ""
+                              )}`;
                             }
                           }}
-                          className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#612bd3]/10 dark:bg-[#612bd3]/20 hover:bg-[#612bd3] text-[#612bd3] dark:text-[#c4b5fd] hover:text-white border border-[#612bd3]/30 transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
-                          title="Repurpose this winning post with AI"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#c7d5ff] bg-[#eef3ff] px-2.5 py-1 text-[11px] font-medium text-[#3451e5] transition-colors hover:bg-[#3451e5] hover:text-white dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300"
+                          title="Repurpose this post with AI"
                         >
-                          <FiRepeat className="text-xs" />
+                          <FiRepeat className="size-3" />
                           <span>Repurpose</span>
                         </button>
 
                         <a
-                          href={post.publishedUrl || `https://${platKey === "x_twitter" ? "x" : platKey}.com`}
+                          href={
+                            post.publishedUrl ||
+                            `https://${platKey === "x_twitter" ? "x" : platKey}.com`
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                          className="flex size-7 items-center justify-center rounded-lg border border-[#e7e9ec] bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#333333] dark:bg-[#222222] dark:text-zinc-400 dark:hover:text-white"
                           title="View on platform"
+                          aria-label="View on platform"
                         >
-                          <FiExternalLink className="text-xs" />
+                          <FiExternalLink className="size-3" />
                         </a>
                       </div>
                     </td>

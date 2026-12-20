@@ -4,6 +4,7 @@ import config from "@/lib/config";
 
 // Platform-tailored guidelines for gpt-5-mini
 const PLATFORM_GUIDELINES = {
+  calendar: "Write a concise standalone social post without assuming a specific channel.",
   youtube: `Target Platform: YouTube
 - Title: Highly clickable, intriguing hook under 70 characters. Never misleading, but creates a strong curiosity gap.
 - Description: Structured with:

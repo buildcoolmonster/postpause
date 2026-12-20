@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import AppShell from "@/components/layout/AppShell";
+import LiquidGlassDefs from "@/components/ui/LiquidGlassDefs";
 
 const inter = Inter({ 
   variable: "--font-inter", 
@@ -12,8 +13,11 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: "AI Social Media Scheduler & Creator Studio",
-  description: "Schedule, preview and publish AI-powered content across all your social platforms.",
+  title: {
+    default: "PostPause — AI Social Media Scheduler",
+    template: "%s | PostPause",
+  },
+  description: "Schedule, preview, and publish AI-powered content across all your social platforms with PostPause.",
 };
 
 export default async function RootLayout({ children }) {
@@ -21,6 +25,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning className="h-full w-full overflow-hidden">
       <body className={`${inter.variable} ${inter.className} h-full w-full antialiased overflow-hidden`}>
+        <LiquidGlassDefs />
         <Providers session={session}>
           {session ? <AppShell>{children}</AppShell> : <LoginForm />}
         </Providers>

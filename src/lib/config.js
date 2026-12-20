@@ -1,5 +1,5 @@
 const config = {
-  appName: "Free Ai Social Media Scheduler",
+  appName: "PostPause",
   auth: {
     url: process.env.NEXTAUTH_URL || "http://localhost:3000",
     webhook_url: process.env.WEBHOOK_URL || process.env.NEXTAUTH_URL || "http://localhost:3000",

@@ -1,130 +1,119 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { useSession, signIn, signOut } from "@/lib/session-client";
-import { 
-  FaYoutube, 
-  FaInstagram, 
-  FaFacebook, 
-  FaLinkedin, 
-  FaPinterest,
-  FaBolt,
-  FaUserCircle
-} from "react-icons/fa";
-import { FaXTwitter, FaThreads } from "react-icons/fa6";
-import { SiTiktok } from "react-icons/si";
-import { 
-  FiCalendar, 
-  FiCpu, 
-  FiShare2, 
-  FiImage, 
-  FiCreditCard, 
-  FiPlus, 
-  FiLogOut, 
-  FiMenu, 
+import {
+  FiCalendar,
+  FiBarChart2,
+  FiCpu,
+  FiShare2,
+  FiImage,
+  FiCreditCard,
+  FiSearch,
+  FiPlus,
+  FiLogOut,
+  FiMenu,
+  FiChevronRight,
+  FiX,
   FiDollarSign,
-  FiBarChart2
 } from "react-icons/fi";
 import ThemeToggle from "@/components/ThemeToggle";
 
-// Custom Brand Logo
-export const StudioBrandLogo = ({ className = "w-10 h-10" }) => (
-  <div
-    className={`relative flex items-center justify-center rounded-xl bg-gradient-to-br from-[#612bd3] via-[#7c3aed] to-[#d82d7e] p-2 text-white shadow-md shadow-[#612bd3]/35 ${className}`}
+// Crisp white rounded mark with cobalt-blue PostPause pause bars
+export const StudioBrandLogo = ({ className = "size-8" }) => (
+  <span
+    aria-hidden="true"
+    className={`inline-flex shrink-0 items-center justify-center gap-[3px] rounded-[10px] bg-white shadow-sm shadow-black/15 ${className}`}
   >
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-full h-full text-white"
-    >
-      <rect x="3" y="4" width="18" height="18" rx="3" ry="3" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-      <path d="m9 16 2 2 4-4" />
-    </svg>
-  </div>
+    <span className="h-[46%] w-[13%] rounded-full bg-[#3451e5]" />
+    <span className="h-[46%] w-[13%] rounded-full bg-[#3451e5]" />
+  </span>
 );
 
-// Active Tab Left Indicator
-export const RailActiveIndicator = () => (
-  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 rounded-r-full bg-gradient-to-b from-[#8c66ff] to-[#612bd3] shadow-sm shadow-[#612bd3]/50" />
+// Circular cobalt-blue Liquid Glass brand emblem for the desktop top navbar
+const TopBrandOrb = ({ className = "size-10" }) => (
+  <span
+    aria-hidden="true"
+    className={`relative inline-flex shrink-0 items-center justify-center gap-[3.5px] rounded-full border border-white/40 bg-gradient-to-br from-[#5a78ff] via-[#3451e5] to-[#1d33a8] shadow-[0_6px_18px_-6px_rgba(52,81,229,0.65),inset_0_1.5px_0_rgba(255,255,255,0.52)] ${className}`}
+  >
+    <span className="h-[40%] w-[11%] rounded-full bg-white shadow-xs" />
+    <span className="h-[40%] w-[11%] rounded-full bg-white shadow-xs" />
+  </span>
 );
+
+function MenuDialog({ label, className, onDismiss, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={label}
+      className={className}
+      onCancel={onDismiss}
+      onClick={event => {
+        if (event.target === ref.current) onDismiss();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}
 
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, status } = useSession();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const [mobileMenuPath, setMobileMenuPath] = useState(null);
   const [connectedAccounts, setConnectedAccounts] = useState([]);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
+  const mobileMenuOpen = mobileMenuPath === pathname;
+  const closeMobileMenu = () => setMobileMenuPath(null);
 
-  // Fetch connected channels for top bar indicator
+  // Fetch connected channels for top bar badge & mobile drawer counter
   useEffect(() => {
-    if (status === "authenticated") {
-      fetch("/api/social/accounts")
-        .then((res) => (res.ok ? res.json() : []))
-        .then((data) => setConnectedAccounts(Array.isArray(data) ? data : []))
-        .catch(() => {});
-    }
-  }, [status]);
+    if (status !== "authenticated") return;
+    let active = true;
+    fetch("/api/social/accounts")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (active) setConnectedAccounts(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [status, pathname]);
 
-  const navItems = [
-    {
-      name: "Calendar",
-      path: "/",
-      icon: <FiCalendar className="w-5 h-5" />,
-      exact: true,
-    },
-    {
-      name: "Analytics",
-      path: "/analytics",
-      icon: <FiBarChart2 className="w-5 h-5" />,
-    },
-    {
-      name: "Agent",
-      path: "/agents",
-      icon: <FiCpu className="w-5 h-5" />,
-    },
-    {
-      name: "Channels",
-      path: "/integrations",
-      icon: <FiShare2 className="w-5 h-5" />,
-    },
-    {
-      name: "Media",
-      path: "/media",
-      icon: <FiImage className="w-5 h-5" />,
-    },
-    {
-      name: "Pricing",
-      path: "/pricing",
-      icon: <FiCreditCard className="w-5 h-5" />,
-    },
-  ];
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    desktop.addEventListener("change", closeMobileMenu);
+    return () => desktop.removeEventListener("change", closeMobileMenu);
+  }, []);
 
   const getPageTitle = () => {
     if (pathname === "/") return "Calendar";
-    if (pathname.startsWith("/analytics")) return "Analytics & Performance";
-    if (pathname.startsWith("/agents")) return "AI Social Agent";
-    if (pathname.startsWith("/integrations")) return "Channels & Integrations";
-    if (pathname.startsWith("/media") || pathname.startsWith("/gallery")) return "Media Asset Library";
-    if (pathname.startsWith("/pricing")) return "Pricing & Credits";
+    if (pathname.startsWith("/analytics")) return "Analytics";
+    if (pathname.startsWith("/agents")) return "AI Agent";
+    if (pathname.startsWith("/integrations")) return "Channels";
+    if (pathname.startsWith("/media")) return "Media Library";
+    if (pathname.startsWith("/gallery")) return "Published Gallery";
+    if (pathname.startsWith("/pricing")) return "Pricing";
     if (pathname.startsWith("/login")) return "Sign In";
-    return "Creator Studio";
+    if (pathname.startsWith("/signup")) return "Sign Up";
+    return "PostPause Studio";
   };
 
   const handleCreatePost = () => {
+    closeMobileMenu();
     if (pathname === "/") {
       window.dispatchEvent(new CustomEvent("open-composer", { detail: { withAi: false } }));
     } else {
@@ -132,323 +121,353 @@ export default function AppShell({ children }) {
     }
   };
 
-  const handleWriteWithAi = () => {
+  const handleSearchClick = () => {
     if (pathname === "/") {
-      window.dispatchEvent(new CustomEvent("open-composer", { detail: { withAi: true } }));
+      window.dispatchEvent(new CustomEvent("toggle-calendar-search"));
     } else {
-      router.push("/agents");
+      router.push("/?search=true");
     }
   };
 
-  const credits = session?.user?.credits ?? 10;
+  const credits = session?.user?.credits ?? 0;
+  const workspaceName = session?.user?.name || "PostPause Studio";
+  const workspaceInitial = workspaceName.charAt(0).toUpperCase() || "P";
+
+  // Strictly the 6 existing routes
+  const navItems = [
+    { href: "/", label: "Calendar", Icon: FiCalendar, active: pathname === "/" },
+    {
+      href: "/analytics",
+      label: "Analytics",
+      Icon: FiBarChart2,
+      active: pathname.startsWith("/analytics"),
+    },
+    {
+      href: "/agents",
+      label: "AI Agent",
+      Icon: FiCpu,
+      active: pathname.startsWith("/agents"),
+    },
+    {
+      href: "/integrations",
+      label: "Channels",
+      Icon: FiShare2,
+      active: pathname.startsWith("/integrations"),
+      badge: connectedAccounts.length > 0 ? connectedAccounts.length : null,
+    },
+    {
+      href: "/media",
+      label: "Media",
+      Icon: FiImage,
+      active: pathname.startsWith("/media"),
+    },
+    {
+      href: "/pricing",
+      label: "Pricing",
+      Icon: FiCreditCard,
+      active: pathname.startsWith("/pricing"),
+      badge: credits,
+    },
+  ];
 
   return (
-    <div className="fixed inset-0 flex bg-[#f1f2f5] dark:bg-[#0e0e0e] text-slate-900 dark:text-white p-2 sm:p-2.5 font-sans overflow-hidden select-none transition-colors duration-200">
-      {/* Mobile Backdrop */}
+    <div className="liquid-canvas fixed inset-0 flex h-full w-full flex-col overflow-hidden font-sans text-zinc-900 transition-colors duration-200 dark:text-white">
       {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
+        <MenuDialog label="Mobile navigation" onDismiss={closeMobileMenu} className="menu-dialog m-0 h-full max-h-none w-[min(88vw,320px)] bg-transparent p-2">
+          <div className="liquid-glass-sidebar flex h-full flex-col overflow-y-auto rounded-3xl p-3 text-white">
+            <div className="flex items-center justify-between gap-3 px-2 py-3">
+              <Link href="/" onClick={closeMobileMenu} className="flex items-center gap-2.5 font-bold tracking-tight">
+                <StudioBrandLogo /> PostPause
+              </Link>
+              <button type="button" onClick={closeMobileMenu} aria-label="Close navigation" className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"><FiX /></button>
+            </div>
+            <nav className="mt-3 flex flex-1 flex-col gap-1" aria-label="Workspace">
+              {navItems.map(({ href, label, Icon, active, badge }) => (
+                <Link key={href} href={href} onClick={closeMobileMenu} aria-current={active ? "page" : undefined}
+                  className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 text-sm font-medium transition-colors ${active ? "liquid-glass-nav-active" : "text-blue-100 hover:bg-white/10"}`}>
+                  <Icon className="size-[17px]" />{label}
+                  {badge != null && <span className="ml-auto rounded-full bg-white/10 px-2 py-1 text-[11px] tabular-nums">{badge}{href === "/pricing" ? " credits" : ""}</span>}
+                </Link>
+              ))}
+            </nav>
+            <button type="button" onClick={() => { closeMobileMenu(); setProfileDropdownOpen(true); }}
+              aria-label="Open account menu" aria-haspopup="dialog"
+              className="mt-5 flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary font-semibold">{workspaceInitial}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{workspaceName}</span>
+                <span className="block truncate text-xs text-blue-200">{session?.user?.email}</span>
+              </span>
+              <FiChevronRight aria-hidden="true" />
+            </button>
+          </div>
+        </MenuDialog>
       )}
 
-      <div className="flex gap-2 sm:gap-2.5 w-full h-full min-h-0 overflow-hidden">
-        {/* Left Navigation Rail */}
-        <aside
-          className={`fixed md:static inset-y-0 left-0 z-40 md:z-auto flex flex-col justify-between items-center w-[74px] h-full shrink-0 bg-white dark:bg-[#1a1919] border border-zinc-200 dark:border-[#252525] rounded-[14px] py-3.5 transition-transform duration-200 shadow-xs dark:shadow-none ${
-            mobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-          }`}
-        >
-          {/* Top Logo & Menu Items */}
-          <div className="flex flex-col items-center gap-4 w-full min-h-0 overflow-y-auto scrollbar-none">
+      {/* Main Frame */}
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-transparent transition-colors duration-200">
+        {/* Desktop & Large Tablet Floating Top Navbar (md and up) */}
+        <header className="liquid-glass-topbar hidden h-[64px] shrink-0 items-center justify-between gap-3 px-4 transition-colors duration-200 md:flex lg:gap-4 lg:px-5">
+          {/* Left: Circular Brand Orb + Wordmark + Floating Pill Nav Capsule */}
+          <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
             <Link
               href="/"
-              className="flex items-center justify-center transition-transform hover:scale-105 active:scale-95 shrink-0"
-              title="Social Media Studio"
+              title="PostPause"
+              aria-label="PostPause home"
+              className="flex shrink-0 items-center gap-2 transition-opacity duration-150 hover:opacity-90"
             >
-              <StudioBrandLogo className="w-9 h-9 drop-shadow-[0_4px_12px_rgba(97,43,211,0.35)]" />
+              <TopBrandOrb className="size-9 lg:size-10" />
+              <span className="hidden text-[14px] font-bold tracking-tight text-[#0f1e47] xl:inline dark:text-white">
+                PostPause
+              </span>
             </Link>
 
-            {/* Menu Items */}
-            <nav className="flex flex-col gap-1 w-full px-1.5">
-              {navItems.map((item) => {
-                const isActive = item.exact
-                  ? pathname === item.path
-                  : pathname.startsWith(item.path);
-
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.path}
-                    title={item.name}
-                    className={`relative group w-full py-2 px-1 flex flex-col items-center justify-center rounded-[10px] transition-all ${
-                      isActive
-                        ? "bg-[#612bd3]/10 dark:bg-[#612bd3]/15 text-[#612bd3] dark:text-[#8c66ff] border border-[#612bd3]/25 dark:border-[#612bd3]/30 font-bold shadow-xs dark:shadow-sm"
-                        : "text-zinc-500 dark:text-[#999999] hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-[#242323]"
-                    }`}
-                  >
-                    {isActive && <RailActiveIndicator />}
-                    <div className="transition-transform group-hover:scale-110">
-                      {item.icon}
-                    </div>
-                    <span className="text-[10px] tracking-tight mt-1 font-medium leading-none">
-                      {item.name}
-                    </span>
-                  </Link>
-                );
-              })}
+            <nav
+              aria-label="Primary navigation"
+              className="liquid-glass-nav-capsule relative flex h-10 min-w-0 items-stretch gap-0.5 rounded-full p-1 lg:h-11"
+            >
+              {navItems.map(({ href, label, Icon, active, badge }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  title={
+                    badge !== null && badge !== undefined
+                      ? `${label} (${badge})`
+                      : label
+                  }
+                  className={`relative flex h-full shrink-0 items-center justify-center rounded-full px-2 text-[12.5px] leading-none whitespace-nowrap transition-colors duration-150 min-[880px]:px-3 lg:px-3.5 lg:text-[13px] ${
+                    active
+                      ? "font-semibold text-white"
+                      : "font-medium text-[#475878] hover:text-[#3451e5] dark:text-[#a8bae0] dark:hover:text-white"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="postpause-topnav-active-pill"
+                      aria-hidden="true"
+                      transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 36, mass: 0.8 }}
+                      className="liquid-glass-nav-active absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    <Icon className="hidden size-[14px] shrink-0 xl:block" />
+                    <span>{label}</span>
+                  </span>
+                </Link>
+              ))}
             </nav>
           </div>
 
-          {/* Bottom Profile / Auth */}
-          <div className="flex flex-col items-center gap-3 w-full px-2 pt-3 border-t border-zinc-200 dark:border-[#252525]/60 shrink-0">
-            {status === "authenticated" ? (
-              <div className="relative flex flex-col items-center">
-                <button
-                  type="button"
-                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                  className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#612bd3] to-[#d82d7e] p-0.5 transition-transform hover:scale-105 cursor-pointer shadow-md shadow-[#612bd3]/30"
-                  title={session?.user?.name || session?.user?.email}
-                >
-                  {session?.user?.image ? (
-                    <img
-                      src={session.user.image}
-                      alt="User avatar"
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full rounded-full bg-zinc-100 dark:bg-[#1a1919] flex items-center justify-center text-xs font-bold text-zinc-800 dark:text-white">
-                      {session?.user?.name?.charAt(0) || "U"}
-                    </div>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => signIn()}
-                className="w-9 h-9 rounded-full bg-zinc-100 dark:bg-[#252525] hover:bg-[#612bd3] text-zinc-700 dark:text-white hover:text-white border border-zinc-200 dark:border-transparent flex items-center justify-center transition-colors cursor-pointer"
-                title="Sign in"
-              >
-                <FaUserCircle className="text-xs" />
-              </button>
-            )}
-          </div>
-        </aside>
+          {/* Right: Inline Search + Utility Pill Cluster + Primary CTA */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Wide Inline Search Trigger (xl+) */}
+            <button
+              type="button"
+              onClick={handleSearchClick}
+              className="liquid-glass-nav-capsule hidden h-10 w-[188px] cursor-pointer items-center gap-2 rounded-full px-4 text-left text-[12.5px] text-[#55678a] transition-colors hover:text-[#0f1e47] lg:h-11 xl:flex 2xl:w-[224px] dark:text-[#a6b8dd] dark:hover:text-white"
+              title="Search posts"
+              aria-label="Search posts"
+            >
+              <FiSearch className="size-3.5 shrink-0 opacity-80" />
+              <span className="truncate">Search posts…</span>
+            </button>
 
-        {/* Right Frame Container */}
-        <div className="flex-1 min-w-0 h-full min-h-0 bg-zinc-200 dark:bg-[#212121] rounded-[14px] overflow-hidden flex flex-col transition-colors duration-200">
-          {/* Top Header Bar */}
-          <header className="shrink-0 flex bg-white dark:bg-[#1a1919] h-[64px] sm:h-[68px] px-4 sm:px-6 items-center justify-between gap-4 border-b border-zinc-200 dark:border-[#252525] transition-colors duration-200">
-            {/* Left: Mobile Toggle & Page Title */}
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setMobileMenuOpen(true)}
-                className="md:hidden p-2 rounded-lg bg-zinc-100 dark:bg-[#252525] text-zinc-600 dark:text-[#999999] hover:text-zinc-900 dark:hover:text-white transition-colors"
-                aria-label="Open navigation"
-              >
-                <FiMenu className="w-5 h-5" />
-              </button>
+            {/* Compact Search Icon Button (md to xl) */}
+            <button
+              type="button"
+              onClick={handleSearchClick}
+              className="liquid-glass-nav-capsule flex size-10 cursor-pointer items-center justify-center rounded-full text-[#475878] transition-colors hover:text-[#3451e5] lg:size-11 xl:hidden dark:text-[#b4c3e2] dark:hover:text-white"
+              title="Search posts"
+              aria-label="Search posts"
+            >
+              <FiSearch className="size-4" />
+            </button>
 
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg sm:text-[20px] font-bold tracking-tight text-zinc-900 dark:text-white capitalize truncate">
-                    {getPageTitle()}
-                  </h1>
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#612bd3]/10 dark:bg-[#612bd3]/15 border border-[#612bd3]/25 dark:border-[#612bd3]/30 text-[#612bd3] dark:text-[#8c66ff] text-[10px] font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Studio Active
-                  </span>
-                </div>
-              </div>
-            </div>
+            {/* Create Post Primary Pill */}
+            <button
+              type="button"
+              onClick={handleCreatePost}
+              title="New Item"
+              aria-label="New Item"
+              className="liquid-glass-btn-primary flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium lg:h-11 lg:px-4"
+            >
+              <FiPlus className="size-3.5 shrink-0" />
+              <span className="hidden whitespace-nowrap lg:inline">New Item</span>
+            </button>
 
-            {/* Center: Connected Platform Status Icons (Desktop) */}
-            <div className="hidden lg:flex items-center gap-2 bg-zinc-100 dark:bg-[#141414] px-3 py-1.5 rounded-full border border-zinc-200 dark:border-[#252525] transition-colors">
-              <span className="text-[11px] font-semibold text-zinc-500 dark:text-[#999999] pr-1">Channels:</span>
-              <div className="flex items-center gap-1.5">
-                {[
-                  { key: "youtube", Icon: FaYoutube, color: "text-red-500" },
-                  { key: "tiktok", Icon: SiTiktok, color: "text-zinc-800 dark:text-zinc-100" },
-                  { key: "instagram", Icon: FaInstagram, color: "text-pink-500" },
-                  { key: "x_twitter", Icon: FaXTwitter, color: "text-sky-500 dark:text-sky-400" },
-                  { key: "linkedin", Icon: FaLinkedin, color: "text-blue-500" },
-                  { key: "facebook", Icon: FaFacebook, color: "text-blue-600" },
-                  { key: "threads", Icon: FaThreads, color: "text-purple-500 dark:text-purple-400" },
-                  { key: "pinterest", Icon: FaPinterest, color: "text-rose-500" },
-                ].map((item) => {
-                  const isConnected = connectedAccounts.some((acc) => acc.platform === item.key);
-                  return (
-                    <Link
-                      key={item.key}
-                      href="/integrations"
-                      className="relative p-1 rounded hover:bg-zinc-200 dark:hover:bg-[#252525] transition-colors"
-                      title={`${item.key} ${isConnected ? "(Connected)" : "(Click to connect)"}`}
-                    >
-                      <item.Icon className={`text-xs ${isConnected ? item.color : "text-zinc-400 dark:text-zinc-600"}`} />
-                      {isConnected && (
-                        <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right: Actions Section */}
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* Theme Mode Toggle Button */}
-              <ThemeToggle />
-
-              {/* Credits Chip */}
+            {/* Right Utility Pill Cluster (Channels + Theme + Account Avatar) */}
+            <div className="liquid-glass-nav-capsule flex h-10 items-center gap-0.5 rounded-full p-1 lg:h-11">
               <Link
-                href="/pricing"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-[#201f1f] hover:bg-zinc-200/80 dark:hover:bg-[#262525] border border-zinc-200 dark:border-[#2e2d2d] text-xs font-semibold text-zinc-800 dark:text-white transition-colors shadow-xs"
-                title="Credits Balance & Pricing"
+                href="/integrations"
+                className="relative flex size-8 items-center justify-center rounded-full text-[#475878] transition-colors hover:bg-[#3451e5]/10 hover:text-[#3451e5] lg:size-9 dark:text-[#b4c3e2] dark:hover:bg-white/10 dark:hover:text-white"
+                title={`Connected channels (${connectedAccounts.length})`}
+                aria-label="Connected channels"
               >
-                <FiDollarSign className="text-amber-500 dark:text-amber-400 text-xs" />
-                <span className="font-mono">{credits}</span>
-                <span className="text-[10px] text-amber-500 dark:text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.2 rounded">+</span>
+                <FiShare2 className="size-[15px]" />
+                {connectedAccounts.length > 0 && (
+                  <span className="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500 ring-2 ring-white/90 dark:ring-[#161c2c]" />
+                )}
               </Link>
 
-              {/* Write with AI Button */}
+              <ThemeToggle variant="circle" />
+
               <button
                 type="button"
-                onClick={handleWriteWithAi}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#d82d7e] to-[#612bd3] hover:from-[#e3378b] hover:to-[#7237e8] transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#612bd3]/30 active:scale-95"
-                title="Write with AI Copilot"
+                onClick={() =>
+                  status === "authenticated"
+                    ? setProfileDropdownOpen((prev) => !prev)
+                    : signIn()
+                }
+                aria-label={status === "authenticated" ? "Open account menu" : "Sign In"}
+                aria-expanded={profileDropdownOpen}
+                aria-haspopup="dialog"
+                title={session?.user?.email || workspaceName}
+                className="ml-0.5 flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#4f6df9] to-[#3451e5] text-[12px] font-bold text-white shadow-sm ring-2 ring-white/85 transition-transform hover:scale-[1.04] active:scale-[0.97] lg:size-9 dark:ring-white/20"
               >
-                <FaBolt className="text-[10px] text-amber-300" />
-                <span className="hidden sm:inline">Write with AI</span>
-              </button>
-
-              {/* Create Post Button */}
-              <button
-                type="button"
-                onClick={handleCreatePost}
-                className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-[#612bd3] hover:bg-[#7237e8] transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#612bd3]/40 active:scale-95"
-              >
-                <FiPlus className="text-xs font-bold" />
-                <span>Create Post</span>
-              </button>
-            </div>
-          </header>
-
-          {/* Main Workspace Body */}
-          <main className="flex-1 min-h-0 bg-[#f8f9fa] dark:bg-[#141414] overflow-y-auto overflow-x-hidden scrollbar-subtle transition-colors duration-200">
-            {children}
-          </main>
-        </div>
-      </div>
-
-      {/* Floating Profile Modal / Popover */}
-      {status === "authenticated" && profileDropdownOpen && (
-        <div className="fixed inset-0 z-50 pointer-events-none">
-          {/* Click-outside Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-[1px] pointer-events-auto"
-            onClick={() => setProfileDropdownOpen(false)}
-          />
-
-          {/* Profile Modal Card */}
-          <div
-            className="fixed left-[84px] sm:left-[88px] bottom-3.5 z-50 pointer-events-auto w-72 bg-white dark:bg-[#1a1919] border border-zinc-200 dark:border-[#2e2d2d] rounded-2xl shadow-2xl p-4 flex flex-col gap-3.5 text-zinc-900 dark:text-white animate-in fade-in zoom-in-95 duration-150 transition-colors"
-          >
-            {/* User Header */}
-            <div className="flex items-center gap-3 pb-3 border-b border-zinc-200 dark:border-[#282727]">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#612bd3] to-[#d82d7e] p-0.5 shrink-0 shadow-md shadow-[#612bd3]/30">
                 {session?.user?.image ? (
                   <img
                     src={session.user.image}
                     alt="User avatar"
-                    className="w-full h-full rounded-full object-cover"
+                    className="size-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full rounded-full bg-zinc-100 dark:bg-[#1a1919] flex items-center justify-center text-xs font-bold text-zinc-800 dark:text-white">
-                    {session?.user?.name?.charAt(0) || "U"}
-                  </div>
+                  workspaceInitial
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <header className="flex h-[60px] shrink-0 items-center gap-3 px-3 md:hidden">
+          <button type="button" onClick={() => setMobileMenuPath(pathname)}
+            className="liquid-glass-nav-capsule grid size-10 shrink-0 place-items-center rounded-full"
+            aria-label="Open navigation" aria-expanded={mobileMenuOpen} aria-haspopup="dialog">
+            <FiMenu />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{getPageTitle()}</h1>
+          <div className="liquid-glass-nav-capsule flex shrink-0 items-center gap-1 rounded-full px-1">
+            <button type="button" onClick={handleSearchClick} className="grid size-10 place-items-center rounded-full" aria-label="Search posts">
+              <FiSearch />
+            </button>
+            <ThemeToggle variant="circle" className="mr-1" />
+          </div>
+          <button type="button" aria-label="New Item" onClick={handleCreatePost}
+            className="liquid-glass-btn-primary grid size-10 shrink-0 place-items-center rounded-full">
+            <FiPlus className="size-5" />
+          </button>
+        </header>
+
+        {/* Main Workspace Body */}
+        <main className="scrollbar-subtle min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-transparent transition-colors duration-200">
+          {children}
+        </main>
+      </div>
+
+      {/* Floating Account / Profile Popover */}
+      {status === "authenticated" && profileDropdownOpen && (
+        <MenuDialog label="Account" className="menu-dialog m-auto mb-3 w-[calc(100%-1.5rem)] max-w-sm bg-transparent md:mt-[68px] md:mr-4 md:mb-auto md:w-80" onDismiss={() => setProfileDropdownOpen(false)}>
+          <div className="liquid-glass-modal glass-enter flex max-h-[calc(100dvh-90px)] flex-col gap-3.5 overflow-y-auto rounded-3xl p-4 text-zinc-900 dark:text-white">
+            {/* User Header */}
+            <div className="flex items-center gap-3 border-b border-[#eceef0] pb-3 dark:border-[#282727]">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#4f6df9] to-[#3451e5] text-sm font-bold text-white shadow-sm shadow-[#3451e5]/25">
+                {session?.user?.image ? (
+                  <img
+                    src={session.user.image}
+                    alt="User avatar"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  workspaceInitial
                 )}
               </div>
-              <div className="flex flex-col min-w-0">
-                <p className="font-bold text-sm text-zinc-900 dark:text-white truncate">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
                   {session?.user?.name || "Creator"}
                 </p>
-                <p className="text-[11px] text-zinc-500 dark:text-[#999999] truncate">
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                   {session?.user?.email}
                 </p>
               </div>
+              <button type="button" aria-label="Close account menu" onClick={() => setProfileDropdownOpen(false)} className="grid size-8 place-items-center rounded-full hover:bg-primary/10"><FiX /></button>
             </div>
 
             {/* Credits Card */}
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-50 dark:bg-[#212020] border border-zinc-200 dark:border-[#2d2c2c] transition-colors">
+            <div className="flex items-center justify-between liquid-glass-pill rounded-2xl p-3">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-500 dark:text-amber-400 flex items-center justify-center text-xs">
+                <div className="flex size-7 items-center justify-center rounded-lg bg-[#eef3ff] text-xs text-[#3451e5] dark:bg-blue-500/15 dark:text-blue-400">
                   <FiDollarSign />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[10px] text-zinc-500 dark:text-[#999999] uppercase font-bold tracking-wider leading-none">Credits</span>
-                  <span className="text-sm font-mono font-bold text-zinc-900 dark:text-white leading-tight">{credits} Available</span>
+                  <span className="text-[10px] leading-none font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                    Credits
+                  </span>
+                  <span className="font-mono text-sm leading-tight font-bold text-zinc-900 dark:text-white">
+                    {credits} Available
+                  </span>
                 </div>
               </div>
               <Link
                 href="/pricing"
                 onClick={() => setProfileDropdownOpen(false)}
-                className="px-2.5 py-1 text-[11px] font-bold text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-colors"
+                className="liquid-glass-btn-primary rounded-full px-3 py-2 text-xs font-medium"
               >
                 Top Up
               </Link>
             </div>
 
-            {/* Theme Toggle Row in Modal */}
-            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-[#212020] border border-zinc-200 dark:border-[#2d2c2c] transition-colors">
-              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Theme</span>
+            {/* Theme Row */}
+            <div className="flex items-center justify-between px-3">
+              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                Appearance
+              </span>
               <ThemeToggle />
             </div>
 
-            {/* Quick Navigation Links */}
-            <div className="flex flex-col gap-1">
+            {/* Quick Links */}
+            <div className="flex flex-col gap-0.5">
               <Link
                 href="/integrations"
                 onClick={() => setProfileDropdownOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-[#cccccc] hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-[#252424] transition-colors"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-[#252424] dark:hover:text-white"
               >
-                <FiShare2 className="text-[#612bd3] dark:text-[#8c66ff]" />
+                <FiShare2 className="text-[#3451e5] dark:text-blue-400" />
                 <span>Connected Channels</span>
               </Link>
               <Link
                 href="/media"
                 onClick={() => setProfileDropdownOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-[#cccccc] hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-[#252424] transition-colors"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-[#252424] dark:hover:text-white"
               >
-                <FiImage className="text-pink-500 dark:text-pink-400" />
-                <span>Media Asset Library</span>
+                <FiImage className="text-[#3451e5] dark:text-blue-400" />
+                <span>Media Library</span>
               </Link>
               <Link
                 href="/pricing"
                 onClick={() => setProfileDropdownOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-[#cccccc] hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-[#252424] transition-colors"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-3 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-[#252424] dark:hover:text-white"
               >
-                <FiCreditCard className="text-amber-500 dark:text-amber-400" />
+                <FiCreditCard className="text-[#3451e5] dark:text-blue-400" />
                 <span>Pricing Plans</span>
               </Link>
             </div>
 
-            {/* Sign Out Button */}
-            <div className="pt-2 border-t border-zinc-200 dark:border-[#282727]">
+            {/* Sign Out */}
+            <div className="border-t border-[#eceef0] pt-2 dark:border-[#282727]">
               <button
                 type="button"
                 onClick={() => {
                   setProfileDropdownOpen(false);
                   signOut();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer text-left"
+                className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
               >
-                <FiLogOut className="text-sm" />
+                <FiLogOut className="size-3.5" />
                 <span>Sign Out</span>
               </button>
             </div>
           </div>
-        </div>
+        </MenuDialog>
       )}
     </div>
   );

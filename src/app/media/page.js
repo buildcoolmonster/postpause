@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import AppShell from "@/components/layout/AppShell";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import MediaGrid from "@/components/media/MediaGrid";
 import MediaUploaderModal from "@/components/media/MediaUploaderModal";
 import ImageCropperModal from "@/components/media/ImageCropperModal";
@@ -56,7 +55,11 @@ export default function MediaPage() {
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
 
-  const fetchMedia = async () => {
+  const mediaRequest = useRef(null);
+  const fetchMedia = useCallback(async () => {
+    mediaRequest.current?.abort();
+    const controller = new AbortController();
+    mediaRequest.current = controller;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -64,7 +67,7 @@ export default function MediaPage() {
       if (activeType && activeType !== "all") params.set("type", activeType);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
 
-      const res = await fetch(`/api/media?${params.toString()}`);
+      const res = await fetch(`/api/media?${params.toString()}`, { signal: controller.signal });
       if (res.ok) {
         const data = await res.json();
         setAssets(data.assets || []);
@@ -75,16 +78,21 @@ export default function MediaPage() {
         toast.error("Failed to load media assets");
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       console.error("Error fetching media:", err);
       toast.error("Could not connect to media service");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }, [activeFolder, activeType, searchQuery]);
 
   useEffect(() => {
-    fetchMedia();
-  }, [activeFolder, activeType, searchQuery]);
+    const timer = window.setTimeout(fetchMedia, searchQuery ? 200 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      mediaRequest.current?.abort();
+    };
+  }, [fetchMedia, searchQuery]);
 
   // Sort assets client-side
   const sortedAssets = [...assets].sort((a, b) => {
@@ -103,7 +111,7 @@ export default function MediaPage() {
   // Insert asset into Composer
   const handleInsertIntoPost = (asset) => {
     setComposerInitialPost({
-      title: asset.name ? asset.name.replace(/\.[^/.]+$/, "") : "",
+      title: "",
       mediaUrl: asset.url,
       description: "",
     });
@@ -129,13 +137,13 @@ export default function MediaPage() {
   };
 
   return (
-    <AppShell>
+    <>
       <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
         {/* Top Header & Action Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-[#612bd3]/10 dark:bg-[#612bd3]/20 text-[#612bd3] dark:text-[#a78bfa] border border-[#612bd3]/20">
+              <span className="p-1.5 rounded-lg bg-[#3451e5]/10 dark:bg-[#3451e5]/20 text-[#3451e5] dark:text-[#93b4ff] border border-[#3451e5]/20">
                 <FiImage className="text-base font-bold" />
               </span>
               <h1 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white tracking-tight">
@@ -157,14 +165,14 @@ export default function MediaPage() {
               className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141414] hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
               title="Refresh Media Library"
             >
-              <FiRefreshCw className={`text-xs ${loading ? "animate-spin text-[#612bd3]" : ""}`} />
+              <FiRefreshCw className={`text-xs ${loading ? "animate-spin text-[#3451e5]" : ""}`} />
             </button>
 
             {/* Upload Media Button */}
             <button
               type="button"
               onClick={() => setUploaderOpen(true)}
-              className="px-4 py-2 rounded-xl bg-[#612bd3] hover:bg-[#7237e8] text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm shadow-[#612bd3]/30 shrink-0"
+              className="px-4 py-2 rounded-xl bg-[#3451e5] hover:bg-[#4f6df9] text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm shadow-[#3451e5]/30 shrink-0"
             >
               <FiUploadCloud className="text-sm font-bold" />
               <span>Upload Media</span>
@@ -205,7 +213,7 @@ export default function MediaPage() {
                   onClick={() => setActiveFolder(folder.name)}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     isActive
-                      ? "bg-[#612bd3] text-white shadow-xs shadow-[#612bd3]/35 font-bold"
+                      ? "bg-[#3451e5] text-white shadow-xs shadow-[#3451e5]/35 font-bold"
                       : "bg-white dark:bg-[#141414] text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
                   }`}
                 >
@@ -237,7 +245,7 @@ export default function MediaPage() {
                 <button
                   type="button"
                   onClick={handleCreateFolder}
-                  className="p-1 rounded bg-[#612bd3] text-white text-[10px] font-bold"
+                  className="p-1 rounded bg-[#3451e5] text-white text-[10px] font-bold"
                 >
                   <FiCheck />
                 </button>
@@ -246,7 +254,7 @@ export default function MediaPage() {
               <button
                 type="button"
                 onClick={() => setCreatingFolder(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-500 dark:text-zinc-400 hover:text-[#612bd3] dark:hover:text-[#a78bfa] border border-dashed border-zinc-300 dark:border-zinc-800 hover:border-[#612bd3] transition-all cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-500 dark:text-zinc-400 hover:text-[#3451e5] dark:hover:text-[#93b4ff] border border-dashed border-zinc-300 dark:border-zinc-800 hover:border-[#3451e5] transition-all cursor-pointer shrink-0"
               >
                 <FiPlus className="text-xs" />
                 <span>New Folder</span>
@@ -264,7 +272,7 @@ export default function MediaPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search assets by name or tag..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141414] text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-[#612bd3] shadow-2xs"
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141414] text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-[#3451e5] shadow-2xs"
               />
             </div>
 
@@ -325,7 +333,7 @@ export default function MediaPage() {
         {/* Media Grid or Empty State */}
         {sortedAssets.length === 0 && !loading ? (
           <div className="py-16 text-center border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl bg-white/40 dark:bg-[#141414]/40 flex flex-col items-center justify-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-[#612bd3]">
+            <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-[#3451e5]">
               <FiImage className="text-2xl" />
             </div>
             <h3 className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
@@ -337,7 +345,7 @@ export default function MediaPage() {
             <button
               type="button"
               onClick={() => setUploaderOpen(true)}
-              className="px-4 py-2 rounded-xl bg-[#612bd3] hover:bg-[#7237e8] text-white text-xs font-bold transition-all shadow-md shadow-[#612bd3]/30 cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-[#3451e5] hover:bg-[#4f6df9] text-white text-xs font-bold transition-all shadow-md shadow-[#3451e5]/30 cursor-pointer flex items-center gap-2"
             >
               <FiUploadCloud className="text-sm" />
               <span>Upload First Asset</span>
@@ -379,7 +387,6 @@ export default function MediaPage() {
           imageName={cropperTargetAsset.name}
           onSavedToLibrary={() => {
             fetchMedia();
-            toast.success("Cropped asset added to library!");
           }}
           onApplyToComposer={(croppedUrl) => {
             handleInsertIntoPost({
@@ -397,9 +404,8 @@ export default function MediaPage() {
         initialPost={composerInitialPost}
         onPostSaved={() => {
           fetchMedia();
-          toast.success("Post scheduled!");
         }}
       />
-    </AppShell>
+    </>
   );
 }

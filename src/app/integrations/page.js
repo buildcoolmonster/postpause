@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSession, signIn } from "@/lib/session-client";
 import { FaYoutube, FaInstagram, FaFacebook, FaLinkedin, FaPinterest } from "react-icons/fa";
 import { FaXTwitter, FaThreads } from "react-icons/fa6";
@@ -86,14 +86,14 @@ export default function IntegrationsPage() {
   const { data: session } = useSession();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Connect / Rename states
   const [connectingPlatform, setConnectingPlatform] = useState(null);
   const [accountNameInput, setAccountNameInput] = useState("");
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState("");
   const [disconnectingId, setDisconnectingId] = useState(null);
-  
+
   // Request access interest states
   const [requestedPlatforms, setRequestedPlatforms] = useState([]);
   const [interestCounts, setInterestCounts] = useState({});
@@ -105,34 +105,28 @@ export default function IntegrationsPage() {
       .then((res) => res.json())
       .then((data) => setInterestCounts(data || {}))
       .catch(() => {});
-    
-    // Load requested platforms from localStorage
-    const localRequested = localStorage.getItem("requested_platforms");
-    if (localRequested) {
+
+    // Read browser-only preferences after hydration.
+    const frame = requestAnimationFrame(() => {
       try {
-        setRequestedPlatforms(JSON.parse(localRequested));
-      } catch (e) {
-        setRequestedPlatforms([]);
+        const saved = JSON.parse(localStorage.getItem("requested_platforms") || "[]");
+        if (Array.isArray(saved)) setRequestedPlatforms(saved);
+      } catch {
+        // Ignore invalid or unavailable local storage.
       }
-    }
+    });
+    return () => cancelAnimationFrame(frame);
+
   }, []);
 
-  useEffect(() => {
-    if (session?.user) {
-      fetchAccounts();
-    } else {
-      setLoading(false);
-    }
-  }, [session]);
-
-  const fetchAccounts = () => {
-    setLoading(true);
-    fetch("/api/social/accounts")
+  const fetchAccounts = useCallback((signal) => {
+    fetch("/api/social/accounts", { signal })
       .then((res) => res.json())
       .then((data) => {
+        if (signal?.aborted) return;
         const fetchedAccounts = Array.isArray(data) ? data : [];
         setAccounts(fetchedAccounts);
-        
+
         // Auto-rename YouTube account if there's a pending label
         const pendingYoutubeLabel = localStorage.getItem("pending_youtube_label");
         if (pendingYoutubeLabel && session?.user?.email) {
@@ -162,9 +156,20 @@ export default function IntegrationsPage() {
           }
         }
       })
-      .catch((err) => console.error("Failed to load accounts:", err))
-      .finally(() => setLoading(false));
-  };
+      .catch(err => {
+        if (!signal?.aborted) console.error("Failed to load accounts:", err);
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false);
+      });
+  }, [session]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    const controller = new AbortController();
+    fetchAccounts(controller.signal);
+    return () => controller.abort();
+  }, [session, fetchAccounts]);
 
   const handleConnect = (platform) => {
     if (!session) {
@@ -236,7 +241,7 @@ export default function IntegrationsPage() {
   const saveRename = async (id) => {
     const trimmed = renameValue.trim();
     if (!trimmed) return;
-    
+
     try {
       const res = await fetch(`/api/social/accounts/${id}`, {
         method: "PATCH",
@@ -266,7 +271,7 @@ export default function IntegrationsPage() {
       const updated = [...requestedPlatforms, platform.name];
       setRequestedPlatforms(updated);
       localStorage.setItem("requested_platforms", JSON.stringify(updated));
-      
+
       setInterestCounts((prev) => ({
         ...prev,
         [platform.name]: (prev[platform.name] || 0) + 1
@@ -294,7 +299,7 @@ export default function IntegrationsPage() {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8 sm:px-6 text-slate-900 dark:text-white transition-colors duration-200">
-      
+
       {/* Connect Platform Modal */}
       {connectingPlatform && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm px-4">
@@ -311,7 +316,7 @@ export default function IntegrationsPage() {
                 <FiX className="text-sm" />
               </button>
             </div>
-            
+
             <div className="flex flex-col gap-2">
               <label className="text-xs text-zinc-600 dark:text-zinc-400 font-medium">
                 Account label <span className="text-zinc-400 dark:text-zinc-500">(optional)</span>
@@ -349,14 +354,14 @@ export default function IntegrationsPage() {
       )}
 
       <div className="mx-auto max-w-4xl flex flex-col gap-8">
-        
+
         {/* Header */}
         <div className="flex flex-col gap-2 w-full border-b border-zinc-200 dark:border-zinc-900 pb-6">
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Integrations</h1>
             {session?.user && (
               <button
-                onClick={fetchAccounts}
+                onClick={() => { setLoading(true); fetchAccounts(); }}
                 disabled={loading}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer shadow-xs"
               >

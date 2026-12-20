@@ -13,6 +13,174 @@ const PLATFORM_NAMES = {
   pinterest: "Pinterest",
 };
 
+function parseProposals(rawOutput, activeChannels) {
+  let postProposal = null;
+  let postProposals = [];
+  let cleanedReply = rawOutput;
+
+  const jsonMatch = rawOutput.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  if (jsonMatch && jsonMatch[1]) {
+    try {
+      const parsedJson = JSON.parse(jsonMatch[1]);
+      const normalizeProposal = (item) => ({
+        platforms:
+          Array.isArray(item.platforms) && item.platforms.length > 0
+            ? item.platforms
+            : activeChannels.length > 0
+            ? activeChannels
+            : ["youtube"],
+        title: item.title || "",
+        description: item.description || "",
+        tags: item.tags || "",
+      });
+
+      if (Array.isArray(parsedJson) && parsedJson.length > 0) {
+        postProposals = parsedJson.map(normalizeProposal);
+        postProposal = postProposals[0];
+        cleanedReply = rawOutput.replace(/```(?:json)?\s*[\s\S]*?\s*```/g, "").trim();
+      } else if (
+        parsedJson &&
+        (parsedJson.action === "schedule_post" || parsedJson.title || parsedJson.description)
+      ) {
+        postProposal = normalizeProposal(parsedJson);
+        postProposals = [postProposal];
+        cleanedReply = rawOutput.replace(/```(?:json)?\s*[\s\S]*?\s*```/g, "").trim();
+      }
+    } catch (err) {
+      console.warn("[Agent JSON parse warning]:", err.message);
+    }
+  }
+
+  return {
+    cleanedReply: cleanedReply || rawOutput,
+    postProposal,
+    postProposals,
+  };
+}
+
+function splitIntoChunks(text, targetWords = 3) {
+  const tokens = text.match(/\S+\s*|\n+/g) || [text];
+  const chunks = [];
+  for (let i = 0; i < tokens.length; i += targetWords) {
+    chunks.push(tokens.slice(i, i + targetWords).join(""));
+  }
+  return chunks;
+}
+
+function waitAbortable(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
+  });
+}
+
+async function runMuApiGeneration({ apiKey, message, systemPrompt, signal, onStatus }) {
+  onStatus?.("Submitting request...");
+  const submitRes = await fetch("https://api.muapi.ai/api/v1/gpt-5-mini", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      prompt: message.trim(),
+      system_prompt: systemPrompt,
+    }),
+    signal,
+  });
+
+  if (!submitRes.ok) {
+    const errText = await submitRes.text().catch(() => "");
+    console.error("[MuAPI Agent Error]:", submitRes.status, errText);
+    const err = new Error(`AI agent submission failed: ${errText || submitRes.statusText}`);
+    err.status = submitRes.status;
+    throw err;
+  }
+
+  const submitData = await submitRes.json();
+  const requestId = submitData.request_id || submitData.id;
+  if (!requestId) {
+    const err = new Error("No request ID returned from AI provider.");
+    err.status = 502;
+    throw err;
+  }
+
+  onStatus?.("Thinking...");
+  const maxAttempts = 30;
+  let attempts = 0;
+  let rawOutput = null;
+
+  while (attempts < maxAttempts) {
+    if (signal?.aborted) {
+      const err = new Error("Generation cancelled.");
+      err.name = "AbortError";
+      throw err;
+    }
+
+    await waitAbortable(1400, signal);
+    if (signal?.aborted) {
+      const err = new Error("Generation cancelled.");
+      err.name = "AbortError";
+      throw err;
+    }
+
+    attempts++;
+    if (attempts === 3) onStatus?.("Drafting tailored copy...");
+    if (attempts === 7) onStatus?.("Refining hooks & hashtags...");
+
+    try {
+      const pollRes = await fetch(`https://api.muapi.ai/api/v1/predictions/${requestId}/result`, {
+        headers: { "x-api-key": apiKey },
+        signal,
+      });
+
+      if (pollRes.ok) {
+        const pollData = await pollRes.json();
+        if (pollData.status === "completed" || pollData.status === "succeeded") {
+          if (Array.isArray(pollData.outputs) && pollData.outputs.length > 0) {
+            rawOutput = pollData.outputs[0];
+          } else if (pollData.output) {
+            rawOutput =
+              typeof pollData.output === "string"
+                ? pollData.output
+                : JSON.stringify(pollData.output);
+          } else if (pollData.result) {
+            rawOutput =
+              typeof pollData.result === "string"
+                ? pollData.result
+                : JSON.stringify(pollData.result);
+          }
+          break;
+        } else if (pollData.status === "failed") {
+          throw new Error(pollData.error || "Agent generation failed during processing.");
+        }
+      }
+    } catch (pollErr) {
+      if (pollErr.name === "AbortError") throw pollErr;
+      console.warn(`[MuAPI Agent Poll Attempt ${attempts} Error]:`, pollErr.message);
+    }
+  }
+
+  if (!rawOutput) {
+    const err = new Error("AI agent request timed out. Please try again.");
+    err.status = 504;
+    throw err;
+  }
+
+  return rawOutput;
+}
+
 export async function POST(req) {
   try {
     const session = await getVerifiedSession();
@@ -21,21 +189,23 @@ export async function POST(req) {
     }
 
     const body = await req.json();
-    let { 
-      message, 
-      messages = [], 
-      history = [], 
-      selectedChannels = [], 
-      targetChannels = [], 
-      threadId 
+    let {
+      message,
+      messages = [],
+      history = [],
+      selectedChannels = [],
+      targetChannels = [],
+      threadId,
+      stream = false,
     } = body;
 
-    // Support targetChannels alias
-    const activeChannels = Array.isArray(selectedChannels) && selectedChannels.length > 0 
-      ? selectedChannels 
-      : (Array.isArray(targetChannels) ? targetChannels : []);
+    const activeChannels =
+      Array.isArray(selectedChannels) && selectedChannels.length > 0
+        ? selectedChannels
+        : Array.isArray(targetChannels)
+        ? targetChannels
+        : [];
 
-    // If messages array was passed, extract current message and prior history
     if (!message && Array.isArray(messages) && messages.length > 0) {
       const lastMsg = messages[messages.length - 1];
       message = lastMsg?.content || "";
@@ -51,25 +221,26 @@ export async function POST(req) {
     const apiKey = config.ai.apiKey;
     if (!apiKey) {
       return NextResponse.json(
-        { error: "MuAPI API key is not configured. Please check MUAPIAPP_API_KEY in .env." },
+        { error: "MuAPI API key is not configured. Please set MUAPIAPP_API_KEY in your environment." },
         { status: 500 }
       );
     }
 
-    // 1. Format the target channel context
     const channelNames = activeChannels.map((k) => PLATFORM_NAMES[k] || k).join(", ");
-    const channelContext = channelNames ? `Active Target Channels: ${channelNames}` : "Target Channels: All connected social channels";
+    const channelContext = channelNames
+      ? `Active Target Channels: ${channelNames}`
+      : "Target Channels: All connected social channels";
 
-    // 2. Format conversation history into system_prompt so gpt-5-mini remembers previous messages
-    // Strictly limited to last 10 messages to minimize credit consumption
     const formattedHistory = (history || [])
       .slice(-10)
       .map((item) => {
         const roleName = item.role === "user" ? "User" : "Agent";
-        // Trim each message to max 800 chars to prevent credit bloat
-        const content = typeof item.content === "string" 
-          ? (item.content.length > 800 ? item.content.slice(0, 800) + "..." : item.content)
-          : "";
+        const content =
+          typeof item.content === "string"
+            ? item.content.length > 800
+              ? item.content.slice(0, 800) + "..."
+              : item.content
+            : "";
         return `${roleName}: ${content}`;
       })
       .join("\n\n");
@@ -100,114 +271,87 @@ PREVIOUS CONVERSATION HISTORY (Remember these past messages):
 ${formattedHistory ? formattedHistory : "None (this is the start of the conversation)"}
 `;
 
-    // 3. Submit generation request to MuAPI gpt-5-mini
-    const submitRes = await fetch("https://api.muapi.ai/api/v1/gpt-5-mini", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        prompt: message.trim(),
-        system_prompt: systemPrompt,
-      }),
-    });
+    // Streaming SSE Mode (ReadableStream)
+    if (stream) {
+      const encoder = new TextEncoder();
 
-    if (!submitRes.ok) {
-      const errText = await submitRes.text().catch(() => "");
-      console.error("[MuAPI Agent gpt-5-mini Error]:", submitRes.status, errText);
-      return NextResponse.json(
-        { error: `AI agent submission failed: ${errText || submitRes.statusText}` },
-        { status: submitRes.status }
-      );
-    }
-
-    const submitData = await submitRes.json();
-    const requestId = submitData.request_id || submitData.id;
-
-    if (!requestId) {
-      return NextResponse.json({ error: "No request ID returned from AI provider." }, { status: 502 });
-    }
-
-    // 4. Poll for prediction result
-    const maxAttempts = 30; // 30 * 1.5s = 45s max
-    let attempts = 0;
-    let rawOutput = null;
-
-    while (attempts < maxAttempts) {
-      await new Promise((r) => setTimeout(r, 1500));
-      attempts++;
-
-      try {
-        const pollRes = await fetch(`https://api.muapi.ai/api/v1/predictions/${requestId}/result`, {
-          headers: {
-            "x-api-key": apiKey,
-          },
-        });
-
-        if (pollRes.ok) {
-          const pollData = await pollRes.json();
-
-          if (pollData.status === "completed" || pollData.status === "succeeded") {
-            if (Array.isArray(pollData.outputs) && pollData.outputs.length > 0) {
-              rawOutput = pollData.outputs[0];
-            } else if (pollData.output) {
-              rawOutput = typeof pollData.output === "string" ? pollData.output : JSON.stringify(pollData.output);
-            } else if (pollData.result) {
-              rawOutput = typeof pollData.result === "string" ? pollData.result : JSON.stringify(pollData.result);
+      const readable = new ReadableStream({
+        async start(controller) {
+          const sendEvent = (payload) => {
+            if (req.signal?.aborted) return;
+            try {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+            } catch {
+              // Stream already closed by client
             }
-            break;
-          } else if (pollData.status === "failed") {
-            throw new Error(pollData.error || "Agent generation failed during processing.");
+          };
+
+          try {
+            const rawOutput = await runMuApiGeneration({
+              apiKey,
+              message,
+              systemPrompt,
+              signal: req.signal,
+              onStatus: (text) => sendEvent({ type: "status", text }),
+            });
+
+            const { cleanedReply, postProposal, postProposals } = parseProposals(
+              rawOutput,
+              activeChannels
+            );
+
+            // Emit progressive word-boundary chunks for smooth streaming UX
+            const chunks = splitIntoChunks(cleanedReply, 3);
+            for (const chunk of chunks) {
+              if (req.signal?.aborted) break;
+              sendEvent({ type: "delta", text: chunk });
+              await waitAbortable(22, req.signal);
+            }
+
+            if (postProposals.length > 0) {
+              sendEvent({ type: "proposals", postProposal, postProposals });
+            }
+
+            sendEvent({ type: "done", threadId });
+          } catch (err) {
+            if (err.name !== "AbortError") {
+              sendEvent({
+                type: "error",
+                error: err.message || "An unexpected error occurred in the Agent.",
+              });
+            }
+          } finally {
+            try {
+              controller.close();
+            } catch {
+              // Already closed
+            }
           }
-        }
-      } catch (pollErr) {
-        console.warn(`[MuAPI Agent Poll Attempt ${attempts} Error]:`, pollErr.message);
-      }
+        },
+      });
+
+      return new Response(readable, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
+        },
+      });
     }
 
-    if (!rawOutput) {
-      return NextResponse.json({ error: "AI agent request timed out. Please try again." }, { status: 504 });
-    }
-
-    // 5. Extract structured post proposal(s) if present in the output
-    let postProposal = null;
-    let postProposals = [];
-    let cleanedReply = rawOutput;
-
-    const jsonMatch = rawOutput.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (jsonMatch && jsonMatch[1]) {
-      try {
-        const parsedJson = JSON.parse(jsonMatch[1]);
-        
-        const normalizeProposal = (item) => ({
-          platforms: Array.isArray(item.platforms) && item.platforms.length > 0
-            ? item.platforms
-            : (activeChannels.length > 0 ? activeChannels : ["youtube"]),
-          title: item.title || "",
-          description: item.description || "",
-          tags: item.tags || "",
-        });
-
-        if (Array.isArray(parsedJson) && parsedJson.length > 0) {
-          postProposals = parsedJson.map(normalizeProposal);
-          postProposal = postProposals[0];
-          // Remove the raw JSON block from the conversational reply
-          cleanedReply = rawOutput.replace(/```(?:json)?\s*[\s\S]*?\s*```/g, "").trim();
-        } else if (parsedJson && (parsedJson.action === "schedule_post" || parsedJson.title || parsedJson.description)) {
-          postProposal = normalizeProposal(parsedJson);
-          postProposals = [postProposal];
-          // Remove the raw JSON block from the conversational reply
-          cleanedReply = rawOutput.replace(/```(?:json)?\s*[\s\S]*?\s*```/g, "").trim();
-        }
-      } catch (err) {
-        console.warn("[Agent JSON parse warning]:", err.message);
-      }
-    }
+    // Legacy non-streaming JSON fallback
+    const rawOutput = await runMuApiGeneration({
+      apiKey,
+      message,
+      systemPrompt,
+      signal: req.signal,
+    });
+    const { cleanedReply, postProposal, postProposals } = parseProposals(rawOutput, activeChannels);
 
     return NextResponse.json({
       success: true,
-      reply: cleanedReply || rawOutput,
+      reply: cleanedReply,
       postProposal,
       postProposals,
       threadId,
@@ -216,7 +360,7 @@ ${formattedHistory ? formattedHistory : "None (this is the start of the conversa
     console.error("[AGENT_CHAT_ERROR]", error);
     return NextResponse.json(
       { error: error.message || "An unexpected error occurred in the Agent." },
-      { status: 500 }
+      { status: error.status || 500 }
     );
   }
 }

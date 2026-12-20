@@ -1,7 +1,5 @@
 // In-memory fallback store when database is unreachable (starts empty, only holds real user posts)
-const initialPosts = [];
-
-let fallbackPosts = [...initialPosts];
+const fallbackPosts = globalThis.postPauseDemoPosts ??= [];
 
 export const DemoStore = {
   getPosts: () => [...fallbackPosts],
@@ -24,7 +22,8 @@ export const DemoStore = {
     return null;
   },
   deletePost: (id) => {
-    fallbackPosts = fallbackPosts.filter(p => p.id !== id);
+    const idx = fallbackPosts.findIndex(p => p.id === id);
+    if (idx !== -1) fallbackPosts.splice(idx, 1);
     return true;
   }
 };

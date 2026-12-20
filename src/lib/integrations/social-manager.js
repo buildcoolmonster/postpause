@@ -127,7 +127,7 @@ let fallbackAccounts = [
     id: 101,
     platform: 1,
     platform_name: "youtube",
-    account_name: "Creator YouTube Channel",
+    account_name: "PostPause YouTube",
     platform_user_id: "UC_demo_yt_101",
     connected_at: new Date(Date.now() - 86400000 * 5).toISOString(),
     status: "active"
@@ -136,8 +136,8 @@ let fallbackAccounts = [
     id: 102,
     platform: 2,
     platform_name: "tiktok",
-    account_name: "Creator TikTok Studio",
-    platform_user_id: "@creator_tiktok",
+    account_name: "PostPause TikTok",
+    platform_user_id: "@postpause_tiktok",
     connected_at: new Date(Date.now() - 86400000 * 3).toISOString(),
     status: "active"
   },
@@ -145,7 +145,7 @@ let fallbackAccounts = [
     id: 103,
     platform: 4,
     platform_name: "x_twitter",
-    account_name: "Creator Studio (@creator_hub)",
+    account_name: "PostPause (@postpause)",
     platform_user_id: "148920194820",
     connected_at: new Date(Date.now() - 86400000 * 2).toISOString(),
     status: "active"
@@ -154,7 +154,7 @@ let fallbackAccounts = [
     id: 104,
     platform: 3,
     platform_name: "instagram",
-    account_name: "creator_studio_official",
+    account_name: "postpause_official",
     platform_user_id: "ig_business_104",
     connected_at: new Date(Date.now() - 86400000).toISOString(),
     status: "active"

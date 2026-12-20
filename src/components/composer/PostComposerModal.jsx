@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { 
-  FaYoutube, 
-  FaInstagram, 
+import {
+  FaYoutube,
+  FaInstagram,
   FaFacebook,
-  FaLinkedin, 
-  FaPinterest, 
-  FaChevronDown, 
+  FaLinkedin,
+  FaPinterest,
+  FaChevronDown,
   FaChevronUp,
   FaCheck,
   FaMagic,
@@ -15,45 +15,50 @@ import {
 } from "react-icons/fa";
 import { FaXTwitter, FaThreads } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
-import { 
-  FiX, 
-  FiCalendar, 
-  FiClock, 
-  FiUploadCloud, 
-  FiTrash2, 
-  FiSend, 
+import {
+  FiX,
+  FiCalendar,
+  FiClock,
+  FiUploadCloud,
+  FiTrash2,
+  FiSend,
   FiLink,
   FiCheckCircle,
   FiInfo,
+  FiSmile,
+  FiAtSign,
+  FiHash,
   FiPlus,
   FiExternalLink,
   FiRefreshCw,
   FiTag
 } from "react-icons/fi";
+import { CALENDAR_ONLY, hasPostText, resolvePostContent } from "@/lib/post-content";
+import toast from "react-hot-toast";
 import LiveDevicePreview from "./LiveDevicePreview";
 import AiPostWriter from "./AiPostWriter";
 import CustomSelect from "@/components/ui/CustomSelect";
 
 const TAG_COLOR_PALETTE = [
-  "#612bd3", // Studio Purple
+  "#3451e5", // PostPause Cobalt
   "#10b981", // Emerald
   "#f59e0b", // Amber
   "#06b6d4", // Cyan
   "#ec4899", // Pink
-  "#3b82f6", // Blue
+  "#4f6df9", // Periwinkle Blue
   "#ef4444", // Red
-  "#8b5cf6", // Violet
+  "#0f1e47", // Midnight Cobalt
 ];
 
 const PLATFORMS = [
-  { key: "youtube", name: "YouTube", Icon: FaYoutube, color: "text-red-500", activeStyle: "bg-red-500/15 border-red-500/60 text-white shadow-sm shadow-red-500/20", limit: 5000 },
-  { key: "tiktok", name: "TikTok", Icon: SiTiktok, color: "text-cyan-400", activeStyle: "bg-cyan-500/15 border-cyan-400/60 text-white shadow-sm shadow-cyan-500/20", limit: 2200 },
-  { key: "instagram", name: "Instagram", Icon: FaInstagram, color: "text-pink-500", activeStyle: "bg-pink-500/15 border-pink-500/60 text-white shadow-sm shadow-pink-500/20", limit: 2200 },
-  { key: "x_twitter", name: "X (Twitter)", Icon: FaXTwitter, color: "text-sky-400", activeStyle: "bg-sky-500/15 border-sky-400/60 text-white shadow-sm shadow-sky-500/20", limit: 280 },
-  { key: "facebook", name: "Facebook", Icon: FaFacebook, color: "text-blue-600", activeStyle: "bg-blue-600/15 border-blue-600/60 text-white shadow-sm shadow-blue-600/20", limit: 63206 },
-  { key: "linkedin", name: "LinkedIn", Icon: FaLinkedin, color: "text-blue-500", activeStyle: "bg-blue-500/15 border-blue-500/60 text-white shadow-sm shadow-blue-500/20", limit: 3000 },
-  { key: "threads", name: "Threads", Icon: FaThreads, color: "text-purple-400", activeStyle: "bg-purple-500/15 border-purple-400/60 text-white shadow-sm shadow-purple-500/20", limit: 500 },
-  { key: "pinterest", name: "Pinterest", Icon: FaPinterest, color: "text-rose-500", activeStyle: "bg-rose-500/15 border-rose-500/60 text-white shadow-sm shadow-rose-500/20", limit: 500 },
+  { key: "youtube", name: "YouTube", Icon: FaYoutube, color: "text-red-500", limit: 5000 },
+  { key: "tiktok", name: "TikTok", Icon: SiTiktok, color: "text-cyan-400", limit: 2200 },
+  { key: "instagram", name: "Instagram", Icon: FaInstagram, color: "text-pink-500", limit: 2200 },
+  { key: "x_twitter", name: "X (Twitter)", Icon: FaXTwitter, color: "text-sky-400", limit: 280 },
+  { key: "facebook", name: "Facebook", Icon: FaFacebook, color: "text-blue-600", limit: 63206 },
+  { key: "linkedin", name: "LinkedIn", Icon: FaLinkedin, color: "text-blue-500", limit: 3000 },
+  { key: "threads", name: "Threads", Icon: FaThreads, color: "text-purple-400", limit: 500 },
+  { key: "pinterest", name: "Pinterest", Icon: FaPinterest, color: "text-rose-500", limit: 500 },
 ];
 
 const getPlatformKey = (acc) => {
@@ -114,31 +119,51 @@ const X_REPLY_OPTIONS = [
 
 const POPULAR_HASHTAGS = ["#trending", "#ai", "#tech", "#innovation", "#growth", "#viral", "#creators"];
 
-export default function PostComposerModal({
-  isOpen,
-  onClose,
-  initialDate = null,
-  initialPost = null,
-  initialOpenAiWriter = false,
-  onPostSaved,
-}) {
-  const [selectedPlatforms, setSelectedPlatforms] = useState(["youtube"]);
-  const [activePreviewPlatform, setActivePreviewPlatform] = useState("youtube");
+export default function PostComposerModal(props) {
+  return props.isOpen ? <PostEditor {...props} /> : null;
+}
+
+function initialSchedule(initialDate, post) {
+  const now = new Date();
+  const target = new Date(post?.scheduledAt || initialDate || now);
+  if (!post?.scheduledAt && !initialDate) {
+    target.setDate(target.getDate() + 1);
+    target.setHours(12, 0);
+  } else if (!post?.scheduledAt && !target.getHours() && !target.getMinutes()) {
+    target.setHours(14, 0);
+  }
+  if (target <= now) target.setTime(now.getTime() + 3600000);
+  // Date and time inputs must both use the user's local time zone.
+  return {
+    date: [target.getFullYear(), String(target.getMonth() + 1).padStart(2, "0"), String(target.getDate()).padStart(2, "0")].join("-"),
+    time: target.toTimeString().slice(0, 5),
+  };
+}
+
+function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = false, initialOpenAiWriter = false, onPostSaved }) {
+  const editing = Boolean(initialPost?.id);
+  const initialChannels = (initialPost?.platforms || [initialPost?.platform])
+    .filter(key => PLATFORMS.some(p => p.key === key));
+  const [selectedPlatforms, setSelectedPlatforms] = useState(initialChannels);
+  const [activePreviewPlatform, setActivePreviewPlatform] = useState(initialChannels[0] || CALENDAR_ONLY);
+  const calendarOnly = selectedPlatforms.length === 0;
+  const [tool, setTool] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [connectedAccounts, setConnectedAccounts] = useState([]);
-  const [platformAccountMap, setPlatformAccountMap] = useState({});
-  const [accountName, setAccountName] = useState("Creator Studio");
-  const [accountId, setAccountId] = useState("101");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [tags, setTags] = useState("");
-  const [customTag, setCustomTag] = useState("");
-  const [tagColor, setTagColor] = useState("");
+  const [platformAccountMap, setPlatformAccountMap] = useState(
+    editing ? { [initialPost.platform]: initialPost.accountId } : {}
+  );
+  const [title, setTitle] = useState(initialPost?.title ?? "");
+  const [description, setDescription] = useState(initialPost?.description ?? "");
+  const [tags, setTags] = useState(initialPost?.tags ?? "");
+  const [customTag, setCustomTag] = useState(initialPost?.customTag ?? "");
+  const [tagColor, setTagColor] = useState(initialPost?.tagColor ?? "");
   const [availableTags, setAvailableTags] = useState([]);
   const [isCreatingCustomTag, setIsCreatingCustomTag] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#612bd3");
-  const [mediaUrl, setMediaUrl] = useState("");
-  const [privacy, setPrivacy] = useState("public");
+  const [mediaUrl, setMediaUrl] = useState(initialPost?.mediaUrl ?? "");
+  const [privacy, setPrivacy] = useState(initialPost?.privacy ?? "public");
 
   // Phase 2.2: Platform-Specific Caption & Media Overrides
   const [platformOverrides, setPlatformOverrides] = useState({});
@@ -155,15 +180,8 @@ export default function PostComposerModal({
     );
   };
 
-  const getEffectiveContent = (platKey) => {
-    const ov = platformOverrides[platKey] || {};
-    return {
-      title: ov.title !== undefined && ov.title !== null && ov.title.trim() !== "" ? ov.title : title,
-      description: ov.description !== undefined && ov.description !== null && ov.description.trim() !== "" ? ov.description : description,
-      tags: ov.tags !== undefined && ov.tags !== null && ov.tags.trim() !== "" ? ov.tags : tags,
-      mediaUrl: ov.mediaUrl !== undefined && ov.mediaUrl !== null && ov.mediaUrl.trim() !== "" ? ov.mediaUrl : mediaUrl,
-    };
-  };
+  const getEffectiveContent = platform =>
+    resolvePostContent({ title, description, tags, mediaUrl, platformOverrides }, platform);
 
   // Fetch available tags
   useEffect(() => {
@@ -222,48 +240,34 @@ export default function PostComposerModal({
   const [connectError, setConnectError] = useState("");
 
   const togglePlatform = (key) => {
-    setSelectedPlatforms((prev) => {
-      if (prev.includes(key)) {
-        if (prev.length === 1) return prev; // keep at least 1 selected
-        const updated = prev.filter((k) => k !== key);
-        if (activePreviewPlatform === key) {
-          setActivePreviewPlatform(updated[0]);
-        }
-        if (activeComposerTab === key) {
-          setActiveComposerTab("all");
-        }
-        return updated;
-      } else {
-        setActivePreviewPlatform(key);
-        return [...prev, key];
-      }
-    });
+    const next = selectedPlatforms.includes(key)
+      ? selectedPlatforms.filter(item => item !== key)
+      : editing ? [key] : [...selectedPlatforms, key];
+    setSelectedPlatforms(next);
+    setActivePreviewPlatform(next.includes(key) ? key : next[0] || CALENDAR_ONLY);
+    setActiveComposerTab("all");
   };
 
   const selectAllPlatforms = () => {
-    const connectedKeys = Array.from(new Set(connectedAccounts.map(getPlatformKey))).filter((k) =>
-      PLATFORMS.some((p) => p.key === k)
-    );
-    if (connectedKeys.length > 0) {
-      setSelectedPlatforms(connectedKeys);
-    } else {
-      setSelectedPlatforms(PLATFORMS.map((p) => p.key));
-    }
+    const keys = connectedPlatforms.map(p => p.key);
+    setSelectedPlatforms(keys);
+    if (!keys.includes(activePreviewPlatform)) setActivePreviewPlatform(keys[0]);
   };
 
-  const selectSinglePlatform = (key) => {
+  const selectSinglePlatform = key => {
     setSelectedPlatforms([key]);
     setActivePreviewPlatform(key);
+    setActiveComposerTab("all");
   };
 
   // YouTube options
-  const [categoryId, setCategoryId] = useState("22");
-  const [madeForKids, setMadeForKids] = useState(false);
+  const [categoryId, setCategoryId] = useState(initialPost?.categoryId ?? "22");
+  const [madeForKids, setMadeForKids] = useState(initialPost?.madeForKids ?? false);
 
   // TikTok options
-  const [disableComment, setDisableComment] = useState(false);
-  const [disableDuet, setDisableDuet] = useState(false);
-  const [disableStitch, setDisableStitch] = useState(false);
+  const [disableComment, setDisableComment] = useState(initialPost?.disableComment ?? false);
+  const [disableDuet, setDisableDuet] = useState(initialPost?.disableDuet ?? false);
+  const [disableStitch, setDisableStitch] = useState(initialPost?.disableStitch ?? false);
 
   // Instagram / Facebook / Threads options
   const [placement, setPlacement] = useState("reels");
@@ -277,60 +281,26 @@ export default function PostComposerModal({
   const [replySettings, setReplySettings] = useState("everyone");
 
   // Scheduling
-  const [isScheduled, setIsScheduled] = useState(true);
-  const [scheduledDate, setScheduledDate] = useState("");
-  const [scheduledTime, setScheduledTime] = useState("12:00");
+  const [schedule] = useState(() => initialSchedule(initialDate, initialPost));
+  const [isScheduled, setIsScheduled] = useState(Boolean(defaultScheduled || initialDate || initialPost?.status === "scheduled"));
+  const [scheduledDate, setScheduledDate] = useState(schedule.date);
+  const [scheduledTime, setScheduledTime] = useState(schedule.time);
 
   // UI state
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [aiWriterOpen, setAiWriterOpen] = useState(false);
+  const [aiWriterOpen, setAiWriterOpen] = useState(initialOpenAiWriter);
   const [errorMsg, setErrorMsg] = useState("");
   const fileInputRef = useRef(null);
 
+  const captionRef = useRef(null);
+  const dialogRef = useRef(null);
   useEffect(() => {
-    if (initialOpenAiWriter) {
-      setAiWriterOpen(true);
-    }
-  }, [initialOpenAiWriter, isOpen]);
-
-  useEffect(() => {
-    if (initialPost) {
-      const initPlat = initialPost.platform || "youtube";
-      setSelectedPlatforms([initPlat]);
-      setActivePreviewPlatform(initPlat);
-      setTitle(initialPost.title || "");
-      setDescription(initialPost.description || "");
-      setTags(initialPost.tags || "");
-      setCustomTag(initialPost.customTag || "");
-      setTagColor(initialPost.tagColor || "");
-      setMediaUrl(initialPost.mediaUrl || "");
-      setPrivacy(initialPost.privacy || "public");
-      setAccountName(initialPost.accountName || "Creator Studio");
-      if (initialPost.scheduledAt) {
-        const d = new Date(initialPost.scheduledAt);
-        setScheduledDate(d.toISOString().split("T")[0]);
-        setScheduledTime(d.toTimeString().slice(0, 5));
-        setIsScheduled(true);
-      }
-    } else if (initialDate) {
-      setCustomTag("");
-      setTagColor("");
-      const d = new Date(initialDate);
-      setScheduledDate(d.toISOString().split("T")[0]);
-      setScheduledTime("14:00");
-      setIsScheduled(true);
-    } else {
-      setCustomTag("");
-      setTagColor("");
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setScheduledDate(tomorrow.toISOString().split("T")[0]);
-      setScheduledTime("12:00");
-      setIsScheduled(false); // Default to Post Now for new posts
-    }
-  }, [initialDate, initialPost, isOpen]);
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   // Fetch user's real connected accounts from backend
   const fetchAccounts = () => {
@@ -347,48 +317,19 @@ export default function PostComposerModal({
             }
           });
           setPlatformAccountMap((prev) => ({ ...accMap, ...prev }));
-
-          // Automatically select connected channels if current selection is invalid or new post
-          if (!initialPost) {
-            const connectedKeys = Array.from(new Set(data.map(getPlatformKey))).filter((k) =>
-              PLATFORMS.some((p) => p.key === k)
-            );
-            if (connectedKeys.length > 0) {
-              setSelectedPlatforms((prev) => {
-                const valid = prev.filter((k) => connectedKeys.includes(k));
-                return valid.length > 0 ? valid : [connectedKeys[0]];
-              });
-              setActivePreviewPlatform((prev) => (connectedKeys.includes(prev) ? prev : connectedKeys[0]));
-            }
-          }
         }
       })
       .catch((err) => console.error("Failed to fetch accounts in composer:", err));
   };
 
   useEffect(() => {
-    if (isOpen) {
-      fetchAccounts();
-    }
-  }, [isOpen, initialPost]);
+    fetchAccounts();
+  }, []);
 
-  // Synchronize accountId and accountName for the currently active preview platform
-  useEffect(() => {
-    const platAccounts = connectedAccounts.filter((a) => {
-      const normKey = getPlatformKey(a);
-      return normKey === activePreviewPlatform || a.platform === activePreviewPlatform;
-    });
-
-    if (platAccounts.length > 0) {
-      const selectedId = platformAccountMap[activePreviewPlatform] || platAccounts[0].id;
-      const matched = platAccounts.find((a) => a.id === selectedId) || platAccounts[0];
-      setAccountId(String(matched.id));
-      setAccountName(matched.account_name);
-    } else {
-      setAccountId("101");
-      setAccountName("Creator Studio");
-    }
-  }, [activePreviewPlatform, connectedAccounts, platformAccountMap]);
+  const activeAccounts = connectedAccounts.filter(a => getPlatformKey(a) === activePreviewPlatform);
+  const account = activeAccounts.find(a => a.id === platformAccountMap[activePreviewPlatform]) || activeAccounts[0];
+  const accountId = String(account?.id || initialPost?.accountId || 101);
+  const accountName = account?.account_name || initialPost?.accountName || "PostPause";
 
   // Connected vs Unconnected platforms
   const connectedPlatformKeys = new Set(connectedAccounts.map(getPlatformKey));
@@ -436,6 +377,7 @@ export default function PostComposerModal({
   };
 
   const handleApplyAiContent = ({ title: newTitle, description: newDescription, tags: newTags }) => {
+    setErrorMsg("");
     if (activeComposerTab === "all") {
       if (newTitle) setTitle(newTitle);
       if (newDescription) setDescription(newDescription);
@@ -454,8 +396,6 @@ export default function PostComposerModal({
     setAiWriterOpen(false);
   };
 
-  if (!isOpen) return null;
-
   const currentPlatformInfo = PLATFORMS.find((p) => p.key === activePreviewPlatform) || PLATFORMS[0];
   const currentActivePlatformInfo =
     PLATFORMS.find((p) => p.key === (activeComposerTab === "all" ? activePreviewPlatform : activeComposerTab)) || PLATFORMS[0];
@@ -472,16 +412,12 @@ export default function PostComposerModal({
         ? platformOverrides[activeComposerTab].description
         : description);
 
-  const currentTabMediaUrl = activeComposerTab === "all"
-    ? mediaUrl
-    : (platformOverrides[activeComposerTab]?.mediaUrl !== undefined
-        ? platformOverrides[activeComposerTab].mediaUrl
-        : mediaUrl);
+  const currentTabMediaUrl = activeComposerTab === "all" ? mediaUrl : getEffectiveContent(activeComposerTab).mediaUrl;
 
   const isCurrentTabOverridden = activeComposerTab !== "all" && hasPlatformOverride(activeComposerTab);
   const currentTabHasMediaOverride = activeComposerTab !== "all" && !!platformOverrides[activeComposerTab]?.mediaUrl;
 
-  const currentTabCharLimit = activeComposerTab === "all"
+  const currentTabCharLimit = calendarOnly ? null : activeComposerTab === "all"
     ? Math.min(...selectedPlatforms.map((pk) => PLATFORMS.find((p) => p.key === pk)?.limit || 5000))
     : (PLATFORMS.find((p) => p.key === activeComposerTab)?.limit || 5000);
 
@@ -492,6 +428,7 @@ export default function PostComposerModal({
     : PLATFORMS.find((p) => p.key === activeComposerTab);
 
   const handleTitleChange = (val) => {
+    setErrorMsg("");
     if (activeComposerTab === "all") {
       setTitle(val);
     } else {
@@ -506,6 +443,7 @@ export default function PostComposerModal({
   };
 
   const handleDescriptionChange = (val) => {
+    setErrorMsg("");
     if (activeComposerTab === "all") {
       setDescription(val);
     } else {
@@ -570,42 +508,26 @@ export default function PostComposerModal({
         body: formData,
       });
 
-      let finalUrl = "";
-      if (!res.ok) {
-        finalUrl = URL.createObjectURL(file);
-      } else {
-        const data = await res.json();
-        finalUrl = data.url || URL.createObjectURL(file);
-      }
-
-      if (activeComposerTab === "all") {
-        setMediaUrl(finalUrl);
-      } else {
-        setPlatformOverrides((prev) => ({
-          ...prev,
-          [activeComposerTab]: {
-            ...prev[activeComposerTab],
-            mediaUrl: finalUrl,
-          },
-        }));
-      }
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error(data.error || "Upload failed. Please try again.");
+      handleMediaUrlChange(data.url);
+      setTool(null);
     } catch (err) {
-      console.warn("Upload fallback used:", err);
-      const fallbackUrl = URL.createObjectURL(file);
-      if (activeComposerTab === "all") {
-        setMediaUrl(fallbackUrl);
-      } else {
-        setPlatformOverrides((prev) => ({
-          ...prev,
-          [activeComposerTab]: {
-            ...prev[activeComposerTab],
-            mediaUrl: fallbackUrl,
-          },
-        }));
-      }
+      setErrorMsg(err.message);
     } finally {
       setUploading(false);
     }
+  };
+
+  const insertText = text => {
+    const input = captionRef.current;
+    const start = input.selectionStart;
+    handleDescriptionChange(currentTabDescription.slice(0, start) + text + currentTabDescription.slice(input.selectionEnd));
+    setTool(null);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(start + text.length, start + text.length);
+    });
   };
 
   const addHashtag = (tag) => {
@@ -630,28 +552,32 @@ export default function PostComposerModal({
   };
 
   const handleSubmit = async (statusOverride = null, forceImmediate = false) => {
-    const hasAnyMedia = mediaUrl || Object.values(platformOverrides).some((o) => !!o.mediaUrl);
-    if (!hasAnyMedia) {
-      setErrorMsg("Please upload or provide a media URL for your post.");
+    const targets = calendarOnly ? [CALENDAR_ONLY] : selectedPlatforms;
+    if (submitting || uploading) return;
+    if (targets.some(key => !hasPostText(getEffectiveContent(key)))) {
+      setErrorMsg("Add a title or caption for each post. One word is enough.");
+      setActiveComposerTab("all");
+      setPreviewOpen(false);
+      requestAnimationFrame(() => captionRef.current?.focus());
       return;
     }
 
     setSubmitting(true);
     setErrorMsg("");
-
     try {
-      let combinedScheduledAt = null;
-      const willSchedule = forceImmediate ? false : (statusOverride === "draft" ? false : isScheduled);
-      if (willSchedule && scheduledDate && scheduledTime) {
-        combinedScheduledAt = new Date(`${scheduledDate}T${scheduledTime}:00`).toISOString();
-      }
+      const willSchedule = !forceImmediate && isScheduled && statusOverride !== "draft";
+      const draft = statusOverride === "draft" || (calendarOnly && !willSchedule);
+      const target = new Date(`${scheduledDate || schedule.date}T${scheduledTime || schedule.time}:00`);
+      if (willSchedule && !(target > new Date())) throw new Error("Choose a future time to schedule this post.");
 
       const payload = {
         platforms: selectedPlatforms,
-        platform: activePreviewPlatform,
+        status: draft ? "draft" : undefined,
+        action: !draft && !willSchedule ? "publish_now" : undefined,
         accountId: parseInt(accountId) || 101,
         accountName,
         platformAccountMap,
+        accountNames: Object.fromEntries(connectedAccounts.map(account => [account.id, account.account_name])),
         platformOverrides,
         title,
         description,
@@ -660,7 +586,7 @@ export default function PostComposerModal({
         tagColor: tagColor || null,
         mediaUrl,
         privacy,
-        scheduledAt: statusOverride === "draft" ? null : combinedScheduledAt,
+        scheduledAt: willSchedule ? target.toISOString() : null,
         disableComment,
         disableDuet,
         disableStitch,
@@ -688,7 +614,11 @@ export default function PostComposerModal({
       }
 
       const savedPost = await res.json();
-      if (onPostSaved) onPostSaved(savedPost);
+      const posts = savedPost.posts || [savedPost];
+      onPostSaved?.(savedPost);
+      const failed = posts.find(post => post.error);
+      if (failed) toast.error(failed.error);
+      else toast.success(draft ? "Draft saved" : willSchedule ? "Post scheduled" : "Post submitted");
       onClose();
     } catch (err) {
       setErrorMsg(err.message || "Something went wrong. Please try again.");
@@ -698,43 +628,56 @@ export default function PostComposerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 dark:bg-black/80 backdrop-blur-sm overflow-hidden">
-      <div 
-        className="relative w-full max-w-5xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh] text-slate-900 dark:text-white transition-colors"
+    <dialog ref={dialogRef} aria-label={editing ? "Edit post" : "Create a post"}
+      onCancel={event => {
+        event.preventDefault();
+        if (addChannelModalOpen) setAddChannelModalOpen(false);
+        else if (tool) setTool(null);
+        else if (previewOpen) setPreviewOpen(false);
+        else if (!submitting) onClose();
+      }}
+      className="m-auto w-full max-w-[1072px] max-h-dvh bg-transparent p-2 sm:p-6 backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm">
+      <div
+        className="liquid-glass-modal glass-enter relative w-full max-w-5xl rounded-2xl overflow-hidden flex flex-col h-[94dvh] sm:h-[90dvh] max-h-[790px] text-slate-900 dark:text-white transition-colors"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+        <div className="flex items-center justify-between gap-2 px-4 py-4 sm:px-6 border-b border-divider">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-[#612bd3] text-white font-black text-sm flex items-center justify-center shadow-md shadow-[#612bd3]/30">
-              P
+            <div className="hidden sm:flex size-8 items-center justify-center gap-[2px] rounded-[9px] bg-gradient-to-br from-[#4f6df9] to-[#3451e5] shadow-xs">
+              <span className="h-3.5 w-[3px] rounded-full bg-white" />
+              <span className="h-3.5 w-[3px] rounded-full bg-white" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-wide uppercase">
-                {initialPost ? "EDIT SCHEDULED POST" : "COMPOSE & SCHEDULE POST"}
+              <h3 className="text-sm min-[365px]:text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">
+                {editing ? "Edit Post" : "Create a Post"}
               </h3>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Multi-channel scheduling with real-time feed preview
+              <p className="hidden sm:block text-[11px] text-zinc-500 dark:text-zinc-400">
+                Add a title or caption. Media is optional.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setAiWriterOpen(!aiWriterOpen)}
-              className={`px-3 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
+              onClick={() => { setPreviewOpen(false); setAiWriterOpen(!aiWriterOpen); }}
+              className={`px-3 py-1.5 rounded-[9px] text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
                 aiWriterOpen
-                  ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-violet-400/40 shadow-md shadow-violet-500/30"
-                  : "bg-gradient-to-r from-violet-600/15 to-indigo-600/15 text-violet-700 dark:text-violet-300 border-violet-500/30 hover:border-violet-500/60 hover:text-[#612bd3] dark:hover:text-white"
+                  ? "bg-gradient-to-b from-[#4f6df9] to-[#3451e5] text-white border-[#3451e5] shadow-xs"
+                  : "bg-[#eef3ff] text-[#3451e5] border-[#dce4ff] hover:bg-[#dfe8ff] dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30"
               }`}
             >
-              <FaMagic className="text-[10px] text-amber-500 dark:text-amber-300" />
-              <span>Write with AI</span>
+              <FaMagic className="text-[10px]" />
+              <span className="hidden sm:inline">Write with AI</span><span className="sm:hidden">AI</span>
+            </button>
+            <button type="button" className="text-xs font-medium text-primary dark:text-blue-300 lg:hidden" onClick={() => setPreviewOpen(!previewOpen)}>
+              {previewOpen ? "Edit" : "Preview"}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Close composer"
             >
               <FiX className="text-sm" />
             </button>
@@ -742,9 +685,8 @@ export default function PostComposerModal({
         </div>
 
         {/* Modal Main Content - 2 Column Split */}
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-zinc-800 bg-[#f8f9fa] dark:bg-zinc-950">
-          {/* LEFT COLUMN: Composer Form (7 cols) */}
-          <div className="lg:col-span-7 p-5 space-y-4 overflow-y-auto overflow-x-hidden max-h-[calc(88vh-110px)]">
+        <div className="min-h-0 flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-white/40 dark:bg-zinc-950/30">
+          <div className={`${previewOpen ? "hidden lg:block" : ""} min-w-0 lg:col-span-7 p-4 sm:p-6 space-y-5 overflow-y-auto overflow-x-hidden`}>
             {/* AI Post Writer Assistant (Collapsible) */}
             {aiWriterOpen && (
               <AiPostWriter
@@ -754,184 +696,62 @@ export default function PostComposerModal({
               />
             )}
 
-            {errorMsg && (
-              <div className="p-2.5 bg-red-500/10 border border-red-500/20 rounded-md text-xs text-red-400 flex items-center gap-2">
-                <FiInfo className="text-sm shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {/* 1. Channel Selector with Multi-Select (Connected Channels Only) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase block">
-                    1. SELECT PUBLISHING CHANNELS
-                  </label>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                    {selectedPlatforms.length} {selectedPlatforms.length === 1 ? "channel" : "channels"} selected
-                  </span>
-                </div>
-                {connectedPlatforms.length > 1 && (
-                  <div className="flex items-center gap-1.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={selectAllPlatforms}
-                      className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors cursor-pointer"
-                    >
-                      Select All
-                    </button>
-                    <span className="text-zinc-400 dark:text-zinc-600">|</span>
-                    <button
-                      type="button"
-                      onClick={() => selectSinglePlatform(activePreviewPlatform)}
-                      className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 font-medium transition-colors cursor-pointer"
-                    >
-                      Only Current
-                    </button>
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">Channels</h4>
+                {!editing && connectedPlatforms.length > 1 && (
+                  <div className="flex items-center gap-3 text-xs text-primary dark:text-blue-300">
+                    <button type="button" onClick={selectAllPlatforms}>Select all</button>
+                    {selectedPlatforms.length > 1 && (
+                      <button type="button" onClick={() => selectSinglePlatform(activePreviewPlatform)}>Only current</button>
+                    )}
                   </div>
                 )}
               </div>
+              <div className="flex flex-wrap gap-2">
+                {connectedPlatforms.map(({ key, Icon, name, color }) => {
+                  const selected = selectedPlatforms.includes(key);
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      aria-pressed={selected}
+                      title={connectedAccounts.find(a => getPlatformKey(a) === key)?.account_name}
+                      onClick={() => togglePlatform(key)}
+                      className="composer-chip"
+                    >
+                      <Icon className={color} /> {name}
+                      {selected && <FaCheck className="size-2.5" />}
+                    </button>
+                  );
+                })}
+                <button type="button" className="composer-chip border-dashed" onClick={() => setAddChannelModalOpen(true)}>
+                  <FiPlus /> Add Channel
+                </button>
+              </div>
+              {calendarOnly && <p className="text-xs text-secondary-text">Calendar only. Select a channel to publish externally.</p>}
+            </section>
 
-              {connectedPlatforms.length === 0 ? (
-                /* Empty state when no channels are connected */
-                <div className="p-4 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-900/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left shadow-2xs">
-                  <div>
-                    <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">No social channels connected yet</p>
-                    <p className="text-[11px] text-zinc-500">Connect your accounts to start scheduling and publishing posts.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAddChannelModalOpen(true)}
-                    className="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-blue-600/30 shrink-0 cursor-pointer"
-                  >
-                    <FiPlus className="text-xs font-bold" />
-                    <span>Add Channel</span>
-                  </button>
-                </div>
-              ) : (
-                /* Connected channels grid with + Add Channel button */
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {connectedPlatforms.map((plat) => {
-                    const Icon = plat.Icon;
-                    const isSelected = selectedPlatforms.includes(plat.key);
-                    const isCurrent = activePreviewPlatform === plat.key;
-
-                    // Match connected account details for label
-                    const matchingAccounts = connectedAccounts.filter(a => getPlatformKey(a) === plat.key);
-                    const accountLabel = matchingAccounts.length > 0 ? matchingAccounts[0].account_name : plat.name;
-
-                    return (
-                      <div
-                        key={plat.key}
-                        onClick={() => togglePlatform(plat.key)}
-                        className={`relative p-2.5 rounded-md border flex items-center justify-between gap-2 transition-all cursor-pointer select-none ${
-                          isSelected
-                            ? `${plat.activeStyle} ${isCurrent ? "ring-2 ring-[#612bd3] dark:ring-white/30" : ""}`
-                            : "border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/40 text-zinc-600 dark:text-zinc-500 hover:border-zinc-300 dark:hover:border-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-300 shadow-2xs"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="relative shrink-0">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isSelected ? "bg-white/10" : "bg-zinc-100 dark:bg-zinc-800/80"}`}>
-                              <Icon className={`text-xs ${isSelected ? "text-current" : plat.color}`} />
-                            </div>
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 ring-2 ring-white dark:ring-zinc-950" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[11px] truncate font-bold text-zinc-900 dark:text-zinc-100">
-                              {plat.name}
-                            </div>
-                            <div className="text-[10px] truncate text-zinc-500 dark:text-zinc-400">
-                              {accountLabel}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center shrink-0">
-                          {isSelected ? (
-                            <span className="w-4 h-4 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold">
-                              ✓
-                            </span>
-                          ) : (
-                            <span className="w-4 h-4 rounded-full border border-zinc-300 dark:border-zinc-700 flex items-center justify-center" />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* + Add Channel Button (Reference App Style) */}
-                  <button
-                    type="button"
-                    onClick={() => setAddChannelModalOpen(true)}
-                    className="p-2.5 rounded-md border border-dashed border-zinc-300 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900/30 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 flex items-center justify-center gap-2 transition-all cursor-pointer group min-h-[50px] shadow-2xs"
-                  >
-                    <div className="w-6 h-6 rounded-full bg-zinc-100 dark:bg-zinc-800 group-hover:bg-zinc-200 dark:group-hover:bg-zinc-700 flex items-center justify-center text-zinc-600 dark:text-zinc-300 transition-colors">
-                      <FiPlus className="text-xs font-bold" />
-                    </div>
-                    <span className="text-[11px] font-semibold tracking-wide">
-                      Add Channel
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              <p className="text-[10px] text-zinc-500">
-                Click any connected channel to toggle. Multiple selected channels will be published in a single click.
-              </p>
-            </div>
-
-            {/* Connected Account Display & Selector */}
-            {(() => {
-              const activePlatAccounts = connectedAccounts.filter((a) => {
-                const pName = (a.platform_name || "").toLowerCase();
-                const normKey = pName === "x" || pName === "twitter" ? "x_twitter" : pName;
-                return normKey === activePreviewPlatform || a.platform === activePreviewPlatform;
-              });
-
-              return (
-                <div className="p-2.5 rounded-md bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 text-xs shadow-2xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-zinc-600 dark:text-zinc-400 text-[11px] font-medium shrink-0">Posting to {currentPlatformInfo.name} as:</span>
-                    {activePlatAccounts.length > 0 ? (
-                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold truncate">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0 animate-pulse" />
-                        <span className="truncate">{accountName}</span>
-                      </div>
-                    ) : (
-                      <span className="text-amber-500 dark:text-amber-400/90 text-[11px] font-medium flex items-center gap-1 truncate">
-                        ⚠️ No account connected in Integrations
-                      </span>
-                    )}
-                  </div>
-
-                  {activePlatAccounts.length > 1 && (
-                    <div className="w-44 sm:w-48 shrink-0">
-                      <CustomSelect
-                        value={accountId}
-                        onChange={(val) => {
-                          const sel = activePlatAccounts.find((a) => String(a.id) === String(val));
-                          if (sel) {
-                            setAccountId(String(sel.id));
-                            setAccountName(sel.account_name);
-                            setPlatformAccountMap((prev) => ({ ...prev, [activePreviewPlatform]: sel.id }));
-                          }
-                        }}
-                        options={activePlatAccounts.map((a) => ({
-                          value: String(a.id),
-                          label: a.account_name,
-                        }))}
-                        size="sm"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+            {!calendarOnly && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text">
+                <span className="truncate">{currentPlatformInfo.name} · <strong>{accountName}</strong></span>
+                {activeAccounts.length > 1 && (
+                  <CustomSelect
+                    value={accountId}
+                    onChange={value => {
+                      const selected = activeAccounts.find(a => String(a.id) === String(value));
+                      if (selected) setPlatformAccountMap(prev => ({ ...prev, [activePreviewPlatform]: selected.id }));
+                    }}
+                    options={activeAccounts.map(a => ({ value: String(a.id), label: a.account_name }))}
+                    size="sm"
+                  />
+                )}
+              </div>
+            )}
 
             {/* Platform Caption & Media Overrides Tab Bar (Phase 2.2) */}
-            <div className="bg-white dark:bg-zinc-900/60 p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-2xs space-y-1.5">
-              <div className="flex items-center justify-between gap-2 px-1">
+            {(selectedPlatforms.length > 1 || selectedPlatforms.some(hasPlatformOverride)) && <div className="bg-white dark:bg-zinc-900/60 p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-2xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 shrink-0">
                     Target Content:
@@ -972,7 +792,7 @@ export default function PostComposerModal({
                   onClick={() => setActiveComposerTab("all")}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 select-none ${
                     activeComposerTab === "all"
-                      ? "bg-[#612bd3] text-white shadow-xs font-bold"
+                      ? "bg-[#3451e5] text-white shadow-2xs font-medium"
                       : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
@@ -1013,119 +833,155 @@ export default function PostComposerModal({
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
-            {/* 2. Post Title */}
-            <div className="space-y-1.5">
+            <section className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase block">
-                  2. POST TITLE / HEADLINE
-                </label>
-                {activeComposerTab !== "all" && platformOverrides[activeComposerTab]?.title !== undefined && (
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                    (Custom title for {currentActivePlatformInfo.name})
-                  </span>
+                <h4 className="text-sm font-semibold">Post content</h4>
+                {activeComposerTab !== "all" && <span className="text-xs text-secondary-text">{currentActivePlatformInfo.name}</span>}
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white/90 p-3.5 shadow-xs transition-shadow focus-within:ring-2 focus-within:ring-primary/20 dark:border-white/10 dark:bg-slate-950/40">
+                <input
+                  type="text"
+                  aria-label="Post title"
+                  value={currentTabTitle}
+                  onChange={e => handleTitleChange(e.target.value)}
+                  placeholder="Add a title (optional)"
+                  className="w-full bg-transparent pb-2 text-[15px] font-semibold outline-none placeholder:text-slate-400"
+                />
+                <textarea
+                  ref={captionRef}
+                  aria-label="Post caption"
+                  value={currentTabDescription}
+                  onChange={e => handleDescriptionChange(e.target.value)}
+                  rows={5}
+                  placeholder="What would you like to share?"
+                  className="block w-full resize-y bg-transparent text-sm leading-relaxed outline-none placeholder:text-slate-400"
+                />
+                {currentTabMediaUrl && (
+                  <div className="relative my-2 w-fit">
+                    {/^data:video|\.(mov|mp4|webm)(\?|$)/i.test(currentTabMediaUrl)
+                      ? <video src={currentTabMediaUrl} controls className="max-h-40 rounded-xl" />
+                      : <img src={currentTabMediaUrl} alt="Media preview" className="max-h-40 rounded-xl" />}
+                    <button type="button" aria-label={currentTabHasMediaOverride ? "Remove custom attachment" : "Remove shared attachment"} onClick={() => {
+                      if (currentTabHasMediaOverride) resetCurrentTabMediaOverride();
+                      else setMediaUrl("");
+                    }}
+                      className="absolute top-1 right-1 rounded-full bg-black/70 p-2 text-white"><FiTrash2 /></button>
+                  </div>
                 )}
-              </div>
-              <input
-                type="text"
-                value={currentTabTitle}
-                onChange={(e) => handleTitleChange(e.target.value)}
-                placeholder={`Give your ${activeComposerTab !== "all" ? currentActivePlatformInfo.name : ""} post a strong, clickable title...`}
-                className="w-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-md px-3.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-600 transition-colors shadow-2xs"
-              />
-            </div>
-
-            {/* 3. Caption & Content */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase">
-                    3. CAPTION & DETAILS
-                  </label>
-                  {!aiWriterOpen && (
-                    <button
-                      type="button"
-                      onClick={() => setAiWriterOpen(true)}
-                      className="text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Write post with AI"
-                    >
-                      <FaMagic className="text-[9px] text-amber-500 dark:text-amber-300" />
-                      <span>Write with AI</span>
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={`text-[11px] font-mono ${currentChars > currentTabCharLimit ? "text-red-500 font-bold" : "text-zinc-500 dark:text-zinc-400"}`}>
-                    {currentChars} / {currentTabCharLimit}
+                <input ref={fileInputRef} type="file" accept="video/*,image/*" className="hidden" onChange={e => { handleMediaUpload(e); e.target.value = ""; }} />
+                <div className="flex flex-wrap items-center gap-0.5 border-t border-divider pt-2 text-secondary-text">
+                  {[
+                    ["emoji", "Insert emoji", FiSmile],
+                    ["mention", "Insert mention", FiAtSign],
+                    ["tags", "Quick tags", FiHash],
+                    ["upload", "Attach image or video", FiUploadCloud],
+                    ["link", "Add media URL", FiLink],
+                  ].map(([key, label, Icon]) => (
+                    <button key={key} type="button" title={label} aria-label={label} aria-pressed={tool === key}
+                      disabled={key === "upload" && uploading}
+                      className="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-primary/10 hover:text-primary aria-pressed:bg-primary/10 aria-pressed:text-primary dark:hover:text-blue-300 dark:aria-pressed:text-blue-300"
+                      onClick={() => {
+                        if (key === "mention") insertText("@");
+                        else if (key === "upload") fileInputRef.current?.click();
+                        else setTool(tool === key ? null : key);
+                      }}><Icon /></button>
+                  ))}
+                  <span className={`ml-auto text-[11px] tabular-nums ${currentTabCharLimit && currentChars > currentTabCharLimit ? "text-red-500" : ""}`}
+                    title={limitingPlatform?.name}>
+                    {uploading ? "Uploading…" : currentChars}{currentTabCharLimit && " / " + currentTabCharLimit}
                   </span>
-                  {activeComposerTab === "all" && selectedPlatforms.length > 1 && limitingPlatform && (
-                    <span className="text-[10px] text-zinc-500 font-sans hidden sm:inline">
-                      ({limitingPlatform.name} max)
-                    </span>
-                  )}
-                  {activeComposerTab !== "all" && (
-                    <span className="text-[10px] text-zinc-500 font-sans hidden sm:inline">
-                      ({currentActivePlatformInfo.name} max)
-                    </span>
-                  )}
                 </div>
-              </div>
-              <textarea
-                value={currentTabDescription}
-                onChange={(e) => handleDescriptionChange(e.target.value)}
-                rows={4}
-                placeholder={
-                  activeComposerTab !== "all"
-                    ? `Write custom caption specifically for ${currentActivePlatformInfo.name}...`
-                    : "Write your caption, hook, call to action, and hashtags..."
-                }
-                className={`w-full bg-white dark:bg-zinc-900/60 border rounded-md p-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none transition-colors resize-none leading-relaxed shadow-2xs ${
-                  currentChars > currentTabCharLimit
-                    ? "border-red-400 focus:border-red-500 ring-1 ring-red-400/30"
-                    : "border-zinc-200 dark:border-zinc-800 focus:border-[#612bd3] dark:focus:border-zinc-600"
-                }`}
-              />
-
-              {/* Hashtag Quick Chips */}
-              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center gap-1 mr-1 font-medium">
-                  <FaMagic className="text-violet-500 dark:text-violet-400 text-[10px]" /> Quick Tags:
-                </span>
-                {POPULAR_HASHTAGS.map((tag) => (
+                {tool === "emoji" && (
+                  <div className="glass-enter flex flex-wrap gap-1 pt-2">
+                    {["😀","😁","😂","😍","😊","😎","🤔","🥳","👍","👏","🙌","💙","🔥","✨","🎉","🚀","💡","✅"].map(emoji => (
+                      <button key={emoji} type="button" className="size-8 rounded-lg hover:bg-primary/10" onClick={() => insertText(emoji)}>{emoji}</button>
+                    ))}
+                  </div>
+                )}
+                {tool === "tags" && <div className="glass-enter flex flex-wrap gap-1.5 pt-2">
+                  {POPULAR_HASHTAGS.map((tag) => (
                   <button
                     key={tag}
                     type="button"
                     onClick={() => addHashtag(tag)}
-                    className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900/80 hover:bg-violet-50 dark:hover:bg-indigo-500/10 border border-zinc-200 dark:border-zinc-800 hover:border-violet-300 dark:hover:border-indigo-500/40 text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-violet-700 dark:hover:text-indigo-300 transition-all cursor-pointer font-mono shadow-2xs"
+                    className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900/80 hover:bg-[#eef3ff] dark:hover:bg-blue-500/15 border border-[#e5e7eb] dark:border-zinc-800 hover:border-[#c7d5ff] text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-[#3451e5] dark:hover:text-blue-300 transition-all cursor-pointer font-mono shadow-2xs"
                   >
                     {tag}
                   </button>
                 ))}
-              </div>
-            </div>
 
-            {/* 4. Custom Tag & Category Color Banner */}
-            <div className="space-y-2.5 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/30 shadow-xs">
+                </div>}
+                {tool === "link" && (
+                  <input type="url" aria-label="Media URL" value={currentTabMediaUrl}
+                    onChange={e => handleMediaUrlChange(e.target.value)} placeholder="Paste an image or video URL"
+                    className="glass-enter mt-2 w-full rounded-lg border border-divider p-2 text-xs" />
+                )}
+                {currentTabHasMediaOverride && <button type="button" onClick={resetCurrentTabMediaOverride} className="text-xs text-primary">Use shared media</button>}
+              </div>
+            </section>
+
+            {/* 6. Scheduling Controls */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase flex items-center gap-1.5">
-                  <FiTag className="text-[#612bd3] dark:text-[#fc69ff]" />
-                  <span>4. CUSTOM TAG & COLOR BANNER</span>
-                </label>
-                {customTag && (
+                <div className="flex items-center gap-1.5">
+                  <FiCalendar className="text-zinc-500 dark:text-zinc-400 text-xs" />
+                  <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-300">
+                    Timing
+                  </span>
+                </div>
+                <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs">
                   <button
                     type="button"
-                    onClick={() => {
-                      setCustomTag("");
-                      setTagColor("");
-                    }}
-                    className="text-[10px] text-zinc-500 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 transition-colors cursor-pointer"
+                    onClick={() => setIsScheduled(false)}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      !isScheduled ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
                   >
-                    Clear Tag
+                    {calendarOnly ? "Draft" : "Post Now"}
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setIsScheduled(true)}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      isScheduled ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Schedule
+                  </button>
+                </div>
               </div>
 
+              {isScheduled && (
+                <div className="glass-enter grid grid-cols-1 min-[370px]:grid-cols-2 gap-2.5 pt-1">
+                  <div className="relative">
+                    <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-xs" />
+                    <input
+                      type="date" aria-label="Schedule date"
+                      value={scheduledDate}
+                      onChange={(e) => setScheduledDate(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-[#3451e5] dark:focus:border-zinc-600 shadow-2xs"
+                    />
+                  </div>
+                  <div className="relative">
+                    <FiClock className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-xs" />
+                    <input
+                      type="time" aria-label="Schedule time"
+                      value={scheduledTime}
+                      onChange={(e) => setScheduledTime(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-[#3451e5] dark:focus:border-zinc-600 shadow-2xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <details className="rounded-xl border border-divider bg-white/60 p-3 dark:bg-white/5">
+              <summary className="cursor-pointer text-xs font-medium">
+                <FiTag className="mx-1 inline text-primary" /> {customTag || "Add a tag"}
+              </summary>
+              <div className="mt-3 space-y-2.5">
               {/* Tag Selection Pills */}
               <div className="flex items-center gap-1.5 flex-wrap">
                 {/* Default platform color pill */}
@@ -1137,7 +993,7 @@ export default function PostComposerModal({
                   }}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer border ${
                     !customTag
-                      ? "bg-[#612bd3] text-white border-[#612bd3] shadow-xs font-bold"
+                      ? "bg-[#3451e5] text-white border-[#3451e5] shadow-2xs font-medium"
                       : "bg-zinc-100 dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
                   }`}
                 >
@@ -1189,7 +1045,7 @@ export default function PostComposerModal({
                   <button
                     type="button"
                     onClick={() => setIsCreatingCustomTag(true)}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#612bd3] dark:text-[#8c66ff] hover:text-white bg-[#612bd3]/10 hover:bg-[#612bd3] border border-[#612bd3]/30 transition-all cursor-pointer flex items-center gap-1"
+                    className="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#3451e5] dark:text-blue-300 hover:text-white bg-[#eef3ff] hover:bg-[#3451e5] border border-[#dce4ff] transition-all cursor-pointer flex items-center gap-1"
                   >
                     <FaPlus className="text-[9px]" />
                     <span>New Tag</span>
@@ -1217,7 +1073,7 @@ export default function PostComposerModal({
                       value={newTagName}
                       onChange={(e) => setNewTagName(e.target.value)}
                       placeholder="Tag name (e.g. Launch, Promo, Meme)..."
-                      className="flex-1 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-md px-3 py-1.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#612bd3]"
+                      className="flex-1 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-md px-3 py-1.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#3451e5]"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -1237,7 +1093,7 @@ export default function PostComposerModal({
                         type="button"
                         onClick={handleCreateTag}
                         disabled={!newTagName.trim()}
-                        className="px-3 py-1.5 rounded-md bg-[#612bd3] hover:bg-[#7237e8] disabled:opacity-40 text-white text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
+                        className="px-3 py-1.5 rounded-md bg-[#3451e5] hover:bg-[#4f6df9] disabled:opacity-40 text-white text-xs font-medium cursor-pointer transition-colors shadow-2xs"
                       >
                         Save
                       </button>
@@ -1264,105 +1120,10 @@ export default function PostComposerModal({
               )}
             </div>
 
-            {/* 5. Media Attachment */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase block">
-                  5. MEDIA ATTACHMENT (VIDEO / IMAGE)
-                </label>
-                {activeComposerTab !== "all" && (
-                  <div className="flex items-center gap-1.5 text-[10px]">
-                    {currentTabHasMediaOverride ? (
-                      <>
-                        <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          Custom {currentActivePlatformInfo.name} Media
-                        </span>
-                        <button
-                          type="button"
-                          onClick={resetCurrentTabMediaOverride}
-                          className="text-zinc-500 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 transition-colors cursor-pointer underline ml-1"
-                          title="Revert to All Channels media"
-                        >
-                          Use Base Media
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        Using All Channels media
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {currentTabMediaUrl ? (
-                <div className="relative rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-black aspect-video max-h-44 group shadow-2xs">
-                  <img
-                    src={currentTabMediaUrl}
-                    alt="Media preview"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleMediaUrlChange("")}
-                      className="px-3 py-1.5 rounded-md bg-red-600/90 hover:bg-red-600 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-sm"
-                    >
-                      <FiTrash2 /> Remove
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className="border border-dashed border-zinc-300 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900/20 hover:bg-zinc-50 dark:hover:bg-zinc-900/40 rounded-md p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800/80 text-zinc-500 dark:text-zinc-400 flex items-center justify-center">
-                      <FiUploadCloud className="text-base" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-zinc-800 dark:text-zinc-300">
-                        {uploading
-                          ? "Uploading..."
-                          : activeComposerTab !== "all"
-                          ? `Upload custom media for ${currentActivePlatformInfo.name}`
-                          : "Click or drag & drop video/image"}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">
-                        MP4, MOV, JPG, PNG up to 100MB
-                      </p>
-                    </div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="video/*,image/*"
-                      onChange={handleMediaUpload}
-                      className="hidden"
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <FiLink className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-xs" />
-                    <input
-                      type="url"
-                      value={currentTabMediaUrl}
-                      onChange={(e) => handleMediaUrlChange(e.target.value)}
-                      placeholder={
-                        activeComposerTab !== "all"
-                          ? `Or paste custom media URL for ${currentActivePlatformInfo.name} (https://...)`
-                          : "Or paste media URL directly (https://...)"
-                      }
-                      className="w-full bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-md pl-8 pr-3 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-600 transition-colors shadow-2xs"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+            </details>
 
             {/* Platform Specific Settings Accordion */}
-            <div className={`border border-zinc-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900/20 shadow-2xs relative ${advancedOpen ? "z-30" : "overflow-hidden"}`}>
+            {!calendarOnly && <div className={`border border-zinc-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900/20 shadow-2xs relative ${advancedOpen ? "z-30" : "overflow-hidden"}`}>
               <button
                 type="button"
                 onClick={() => setAdvancedOpen(!advancedOpen)}
@@ -1432,7 +1193,7 @@ export default function PostComposerModal({
                           id="kids"
                           checked={madeForKids}
                           onChange={(e) => setMadeForKids(e.target.checked)}
-                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#612bd3] focus:ring-0"
+                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#3451e5] focus:ring-0"
                         />
                         <label htmlFor="kids" className="text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
                           Made for Kids (COPPA compliant)
@@ -1449,7 +1210,7 @@ export default function PostComposerModal({
                           type="checkbox"
                           checked={disableComment}
                           onChange={(e) => setDisableComment(e.target.checked)}
-                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#612bd3]"
+                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#3451e5]"
                         />
                       </div>
                       <div className="flex items-center justify-between text-xs text-zinc-700 dark:text-zinc-300">
@@ -1458,7 +1219,7 @@ export default function PostComposerModal({
                           type="checkbox"
                           checked={disableDuet}
                           onChange={(e) => setDisableDuet(e.target.checked)}
-                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#612bd3]"
+                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#3451e5]"
                         />
                       </div>
                       <div className="flex items-center justify-between text-xs text-zinc-700 dark:text-zinc-300">
@@ -1467,7 +1228,7 @@ export default function PostComposerModal({
                           type="checkbox"
                           checked={disableStitch}
                           onChange={(e) => setDisableStitch(e.target.checked)}
-                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#612bd3]"
+                          className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#3451e5]"
                         />
                       </div>
                     </div>
@@ -1541,7 +1302,7 @@ export default function PostComposerModal({
                           value={destinationLink}
                           onChange={(e) => setDestinationLink(e.target.value)}
                           placeholder="https://yourwebsite.com/pin-link"
-                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-700 shadow-2xs"
+                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-[#3451e5] dark:focus:border-zinc-700 shadow-2xs"
                         />
                       </div>
                       <div>
@@ -1553,7 +1314,7 @@ export default function PostComposerModal({
                           value={boardId}
                           onChange={(e) => setBoardId(e.target.value)}
                           placeholder="Default Board or ID"
-                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-700 shadow-2xs"
+                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-[#3451e5] dark:focus:border-zinc-700 shadow-2xs"
                         />
                       </div>
                     </div>
@@ -1566,66 +1327,12 @@ export default function PostComposerModal({
                   )}
                 </div>
               )}
-            </div>
+            </div>}
 
-            {/* 6. Scheduling Controls */}
-            <div className="p-3.5 bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-md space-y-2.5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <FiCalendar className="text-zinc-500 dark:text-zinc-400 text-xs" />
-                  <span className="text-xs font-bold text-zinc-800 dark:text-zinc-300 tracking-wider uppercase">
-                    6. SCHEDULE & PUBLISH OPTIONS
-                  </span>
-                </div>
-                <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setIsScheduled(false)}
-                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
-                      !isScheduled ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Post Now
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsScheduled(true)}
-                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
-                      isScheduled ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs font-bold" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Schedule
-                  </button>
-                </div>
-              </div>
-
-              {isScheduled && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                  <div className="relative">
-                    <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-xs" />
-                    <input
-                      type="date"
-                      value={scheduledDate}
-                      onChange={(e) => setScheduledDate(e.target.value)}
-                      className="w-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-600 shadow-2xs"
-                    />
-                  </div>
-                  <div className="relative">
-                    <FiClock className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-xs" />
-                    <input
-                      type="time"
-                      value={scheduledTime}
-                      onChange={(e) => setScheduledTime(e.target.value)}
-                      className="w-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-[#612bd3] dark:focus:border-zinc-600 shadow-2xs"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* RIGHT COLUMN: Real-Time Live Feed Mockup (5 cols) */}
-          <div className="lg:col-span-5 p-4 sm:p-5 bg-zinc-50 dark:bg-zinc-950/40 border-l border-zinc-200 dark:border-zinc-800/80 flex flex-col overflow-y-auto overflow-x-hidden max-h-[calc(88vh-110px)]">
+          <div className={`${previewOpen ? "flex" : "hidden lg:flex"} min-w-0 lg:col-span-5 p-3 sm:p-5 border-l border-divider flex-col overflow-hidden`}>
             <LiveDevicePreview
               platform={activePreviewPlatform}
               selectedPlatforms={selectedPlatforms}
@@ -1647,93 +1354,31 @@ export default function PostComposerModal({
           </div>
         </div>
 
-        {/* Modal Bottom Bar / Actions */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded-md text-xs font-bold text-zinc-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
-          >
-            Cancel
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleSubmit("draft")}
-              className="px-3.5 py-1.5 rounded-md text-xs font-bold text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 transition-colors cursor-pointer shadow-2xs"
-            >
+        {errorMsg && (
+          <p role="alert" className="px-4 py-2 text-xs text-red-700 dark:text-red-300 bg-red-500/10">{errorMsg}</p>
+        )}
+        <div className="flex flex-wrap justify-end items-center gap-2 p-3 sm:px-5 border-t border-divider text-xs font-medium">
+          <button type="button" onClick={onClose} className="hidden sm:block mr-auto px-3 py-2">Cancel</button>
+          {(!calendarOnly || isScheduled) && (
+            <button type="button" disabled={submitting || uploading} onClick={() => handleSubmit("draft")} className="liquid-glass-pill rounded-full px-3 py-2.5">
               Save as Draft
             </button>
-
-            {isScheduled ? (
-              <>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSubmit(null, true)}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-bold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                >
-                  <FiSend className="text-xs text-blue-500" />
-                  <span>Publish Now Instead</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleSubmit()}
-                  className="px-4 py-1.5 rounded-md text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all cursor-pointer flex items-center gap-2 shadow-md shadow-blue-600/30 active:scale-95 disabled:opacity-50"
-                >
-                  {submitting ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Scheduling...</span>
-                    </>
-                  ) : (
-                    <>
-                      <FiCalendar className="text-xs" />
-                      <span>
-                        {selectedPlatforms.length > 1
-                          ? `Schedule to ${selectedPlatforms.length} Channels`
-                          : "Schedule Post"}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleSubmit()}
-                className="px-4 py-1.5 rounded-md text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition-all cursor-pointer flex items-center gap-2 shadow-md shadow-blue-600/30 active:scale-95 disabled:opacity-50"
-              >
-                {submitting ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>
-                      Publishing to {selectedPlatforms.length} {selectedPlatforms.length === 1 ? "channel" : "channels"}...
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <FiSend className="text-xs" />
-                    <span>
-                      {selectedPlatforms.length > 1
-                        ? `Publish to ${selectedPlatforms.length} Channels Now`
-                        : "Publish Now"}
-                    </span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
+          )}
+          {isScheduled && !calendarOnly && (
+            <button type="button" disabled={submitting || uploading} onClick={() => handleSubmit(null, true)} className="hidden sm:flex items-center gap-2 px-3 py-2">
+              <FiSend /> Publish Now Instead
+            </button>
+          )}
+          <button type="button" disabled={submitting || uploading} onClick={() => handleSubmit()} className="liquid-glass-btn-primary flex items-center gap-2 px-4 py-2.5 rounded-full disabled:opacity-50">
+            {isScheduled ? <FiCalendar /> : calendarOnly ? <FiCheckCircle /> : <FiSend />}
+            {submitting ? "Saving…" : isScheduled ? "Schedule Post" : calendarOnly ? "Save as Draft" : "Publish Now"}
+          </button>
         </div>
       </div>
 
       {/* Add Channel Modal (Reference App UX & Styling) */}
       {addChannelModalOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
           onClick={(e) => {
             e.stopPropagation();
@@ -1742,20 +1387,20 @@ export default function PostComposerModal({
             setConnectError("");
           }}
         >
-          <div 
-            className="relative w-full max-w-xl bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+          <div
+            className="relative w-full max-w-xl bg-white dark:bg-zinc-950 border border-[#e5e7eb] dark:border-zinc-800 rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.2)] overflow-hidden flex flex-col max-h-[85vh] text-zinc-900 dark:text-white"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800 bg-zinc-900/60">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#eceef0] dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
               <div>
-                <h3 className="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
-                  <span>ADD SOCIAL CHANNEL</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <span>Add Social Channel</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#eef3ff] text-[#3451e5] border border-[#dce4ff] dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
                     OAuth 2.0
                   </span>
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                   Connect and authorize platforms to schedule and publish posts
                 </p>
               </div>
@@ -1766,7 +1411,7 @@ export default function PostComposerModal({
                   setConnectingPlatform(null);
                   setConnectError("");
                 }}
-                className="w-7 h-7 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <FiX className="text-sm" />
               </button>
@@ -1871,16 +1516,16 @@ export default function PostComposerModal({
                             <div
                               key={plat.key}
                               onClick={() => handleInitiateConnect(plat)}
-                              className="p-3.5 rounded-lg border border-zinc-800/90 bg-zinc-900/50 hover:bg-zinc-900 hover:border-zinc-700 transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-2.5 group shadow-sm"
+                              className="p-3.5 rounded-xl border border-[#eceef0] dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 hover:bg-[#f6f8ff] dark:hover:bg-zinc-900 hover:border-[#c7d5ff] dark:hover:border-zinc-700 transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-2.5 group"
                             >
-                              <div className="w-11 h-11 rounded-full bg-zinc-800/80 group-hover:bg-zinc-800 flex items-center justify-center transition-colors">
+                              <div className="w-11 h-11 rounded-full bg-[#f5f6f7] dark:bg-zinc-800/80 flex items-center justify-center transition-colors">
                                 <Icon className={`text-xl ${plat.color} group-hover:scale-110 transition-transform`} />
                               </div>
                               <div>
-                                <div className="text-xs font-bold text-zinc-200 group-hover:text-white">
+                                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-200">
                                   {plat.name}
                                 </div>
-                                <span className="text-[10px] text-blue-400 group-hover:text-blue-300 font-medium inline-flex items-center gap-0.5 mt-0.5">
+                                <span className="text-[10px] text-[#3451e5] dark:text-blue-400 font-medium inline-flex items-center gap-0.5 mt-0.5">
                                   + Connect
                                 </span>
                               </div>
@@ -1958,6 +1603,6 @@ export default function PostComposerModal({
           </div>
         </div>
       )}
-    </div>
+    </dialog>
   );
 }

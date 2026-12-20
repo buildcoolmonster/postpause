@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { FaYoutube, FaInstagram, FaFacebook, FaLinkedin, FaPinterest, FaCheckCircle, FaGlobeAmericas } from "react-icons/fa";
 import { FaXTwitter, FaThreads } from "react-icons/fa6";
 import { SiTiktok } from "react-icons/si";
@@ -28,24 +27,17 @@ export default function LiveDevicePreview({
   description = "",
   tags = "",
   mediaUrl = "",
-  accountName = "Creator Studio",
+  accountName = "PostPause",
   customTag = "",
   tagColor = "",
   overriddenPlatforms = [],
 }) {
-  const [activePreviewTab, setActivePreviewTab] = useState(platform);
-
-  // Synchronize active preview tab whenever the composer's selected platform changes
-  useEffect(() => {
-    if (platform) {
-      setActivePreviewTab(platform);
-    }
-  }, [platform]);
-
-  const displayTitle = title || "Your engaging post title goes here...";
-  const displayDescription = description || "Write an engaging description, hook your audience, and add hashtags to boost reach!";
-  const displayMedia = mediaUrl || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=60";
-  const displayAccount = accountName || "Creator Studio";
+  const activePreviewTab = platform;
+  const displayTitle = title;
+  const displayDescription = description;
+  const displayMedia = mediaUrl;
+  const simplePreview = platform === "calendar" || (!mediaUrl && ["youtube", "instagram", "tiktok", "pinterest"].includes(platform));
+  const displayAccount = accountName || "PostPause";
   const handle = "@" + displayAccount.toLowerCase().replace(/[^a-z0-9_]/g, "");
 
   const previewTabs = [
@@ -67,7 +59,7 @@ export default function LiveDevicePreview({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50 animate-pulse" />
             <span className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-300">
-              Live Feed Mockup
+              Live preview
             </span>
             {customTag && (
               <span
@@ -98,10 +90,7 @@ export default function LiveDevicePreview({
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => {
-                      setActivePreviewTab(tab.key);
-                      if (onSelectPlatform) onSelectPlatform(tab.key);
-                    }}
+                    onClick={() => onSelectPlatform?.(tab.key)}
                     className={`px-2 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                       isActive
                         ? tab.activeStyle
@@ -126,8 +115,28 @@ export default function LiveDevicePreview({
 
       {/* Device Mockup Canvas */}
       <div className="flex-1 flex justify-center items-start overflow-y-auto w-full py-1">
+        {simplePreview && (
+          <article className="glass-enter w-full space-y-3 rounded-2xl border border-divider bg-bg-card p-4 text-sm shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-full bg-primary text-white font-semibold">{displayAccount[0]}</span>
+              <div>
+                <p className="font-semibold">{displayAccount}</p>
+                <p className="text-[11px] text-secondary-text">
+                  {platform === "calendar" ? "Calendar only" : previewTabs.find(tab => tab.key === platform)?.name}
+                </p>
+              </div>
+            </div>
+            {title && <h4 className="font-semibold wrap-anywhere">{title}</h4>}
+            {description && <p className="whitespace-pre-wrap wrap-anywhere leading-relaxed">{description}</p>}
+            {!title && !description && <p className="text-secondary-text text-xs">Your post will appear here as you type.</p>}
+            {tags && <p className="text-xs text-primary dark:text-blue-300">{tags.split(",").map(t => "#" + t.trim().replace(/^#/, "")).join(" ")}</p>}
+            {mediaUrl && (/^data:video|\.(mov|mp4|webm)(\?|$)/i.test(mediaUrl)
+              ? <video src={mediaUrl} controls className="w-full rounded-xl" />
+              : <img src={mediaUrl} alt="Post attachment" className="w-full rounded-xl" />)}
+          </article>
+        )}
         {/* YOUTUBE MOCKUP */}
-        {activePreviewTab === "youtube" && (
+        {!simplePreview && activePreviewTab === "youtube" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in">
             {/* Video Thumbnail */}
             <div className="relative aspect-video bg-black overflow-hidden group">
@@ -214,7 +223,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* TIKTOK MOCKUP */}
-        {activePreviewTab === "tiktok" && (
+        {!simplePreview && activePreviewTab === "tiktok" && (
           <div className="relative w-[260px] h-[450px] mx-auto bg-black rounded-lg border border-zinc-800 overflow-hidden flex flex-col justify-between p-3.5 shadow-2xl animate-fade-in text-white">
             {/* Background Media */}
             <img
@@ -289,7 +298,7 @@ export default function LiveDevicePreview({
             <div className="relative z-10 space-y-1.5 pr-12 pb-1">
               <span className="text-xs font-bold block drop-shadow-md">{handle}</span>
               <p className="text-[11px] leading-snug line-clamp-2 text-zinc-100 drop-shadow-md">
-                {displayTitle} - {displayDescription}
+                {[displayTitle, displayDescription].filter(Boolean).join(" · ")}
               </p>
               {tags && (
                 <p className="text-[10px] text-cyan-300 font-mono drop-shadow">
@@ -305,7 +314,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* INSTAGRAM MOCKUP */}
-        {activePreviewTab === "instagram" && (
+        {!simplePreview && activePreviewTab === "instagram" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in">
             {/* Post Header with Story Ring */}
             <div className="flex items-center justify-between p-2.5 border-b border-zinc-200 dark:border-zinc-800/80">
@@ -345,13 +354,13 @@ export default function LiveDevicePreview({
 
               {/* Likes Count */}
               <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Liked by <span className="font-bold">creator_hub</span> and <span className="font-bold">3,429 others</span>
+                Liked by <span className="font-bold">postpause</span> and <span className="font-bold">3,429 others</span>
               </p>
 
               {/* Post Caption */}
               <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-snug line-clamp-2">
                 <span className="font-bold mr-1.5 text-zinc-900 dark:text-zinc-100">{handle.replace("@", "")}</span>
-                {displayTitle} - {displayDescription}
+                {[displayTitle, displayDescription].filter(Boolean).join(" · ")}
               </p>
 
               {/* Tags */}
@@ -373,7 +382,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* X / TWITTER MOCKUP */}
-        {activePreviewTab === "x_twitter" && (
+        {!simplePreview && activePreviewTab === "x_twitter" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 text-zinc-900 dark:text-zinc-100 space-y-2.5 shadow-md animate-fade-in">
             <div className="flex items-start gap-2.5">
               <div className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center font-bold text-xs shrink-0 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100">
@@ -394,9 +403,7 @@ export default function LiveDevicePreview({
 
                 {/* Tweet Body */}
                 <p className="text-xs text-zinc-800 dark:text-zinc-200 mt-1 leading-relaxed whitespace-pre-line line-clamp-4">
-                  {displayTitle}
-                  {"\n"}
-                  {displayDescription}
+                  {[displayTitle, displayDescription].filter(Boolean).join("\n")}
                 </p>
 
                 {tags && (
@@ -444,7 +451,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* FACEBOOK MOCKUP */}
-        {activePreviewTab === "facebook" && (
+        {!simplePreview && activePreviewTab === "facebook" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in">
             {/* Post Header */}
             <div className="flex items-center justify-between p-3">
@@ -523,7 +530,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* LINKEDIN MOCKUP */}
-        {activePreviewTab === "linkedin" && (
+        {!simplePreview && activePreviewTab === "linkedin" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 text-zinc-900 dark:text-zinc-100 space-y-2.5 shadow-md animate-fade-in">
             {/* Header */}
             <div className="flex items-start justify-between">
@@ -612,7 +619,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* THREADS MOCKUP */}
-        {activePreviewTab === "threads" && (
+        {!simplePreview && activePreviewTab === "threads" && (
           <div className="w-full max-w-[340px] mx-auto bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3.5 text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in">
             <div className="flex items-start gap-3">
               {/* Left Column: Avatar + Thread Connector Line */}
@@ -684,7 +691,7 @@ export default function LiveDevicePreview({
         )}
 
         {/* PINTEREST MOCKUP */}
-        {activePreviewTab === "pinterest" && (
+        {!simplePreview && activePreviewTab === "pinterest" && (
           <div className="w-[260px] mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden text-zinc-900 dark:text-zinc-100 shadow-md animate-fade-in flex flex-col">
             {/* Pin Media Card with Red Save Badge */}
             <div className="relative aspect-[3/4] bg-black overflow-hidden group">
@@ -703,7 +710,7 @@ export default function LiveDevicePreview({
               </div>
               <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
                 <span className="px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-sm text-[10px] text-zinc-200 truncate max-w-[150px]">
-                  muapi.ai
+                  postpause.app
                 </span>
                 <div className="w-6 h-6 rounded-full bg-white/90 text-zinc-950 flex items-center justify-center text-[10px] shadow">
                   <FiShare2 />

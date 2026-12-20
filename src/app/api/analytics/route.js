@@ -74,7 +74,7 @@ export async function GET(req) {
       });
     } catch (e) {
       console.warn("[ANALYTICS_DB_FALLBACK] Using DemoStore posts:", e.message);
-      posts = DemoStore.getPosts();
+      posts = DemoStore.getPosts().filter(post => post.userId === userId);
     }
 
     // 2. Fetch real connected accounts
@@ -147,18 +147,18 @@ export async function GET(req) {
 
     // Published posts in current and previous periods
     const currentPublished = currentPeriodPosts.filter(
-      (p) => p.status === "completed" || p.status === "processing"
+      (p) => p.status === "completed"
     );
     const prevPublished = prevPeriodPosts.filter(
-      (p) => p.status === "completed" || p.status === "processing"
+      (p) => p.status === "completed"
     );
 
     // Enrich posts with genuine real-time metrics
-    const enrichedCurrentPosts = currentPeriodPosts.map((post) => {
+    const enrichedCurrentPosts = currentPublished.map((post) => {
       const metrics = extractMetrics(post);
       return {
         id: post.id,
-        title: post.title || "Untitled Post",
+        title: post.title || "",
         description: post.description || "",
         platform: post.platform || "youtube",
         mediaUrl: post.mediaUrl || "",
@@ -169,7 +169,7 @@ export async function GET(req) {
       };
     });
 
-    const enrichedPrevPosts = prevPeriodPosts.map((post) => {
+    const enrichedPrevPosts = prevPublished.map((post) => {
       const metrics = extractMetrics(post);
       return { ...post, ...metrics };
     });
@@ -234,7 +234,7 @@ export async function GET(req) {
         const plat = (p.platform || "youtube").toLowerCase();
         const normPlat = plat === "x" || plat === "twitter" ? "x_twitter" : plat;
         if (platBreakdown[normPlat] !== undefined) {
-          platBreakdown[normPlat] += p.impressions || (p.status === "completed" || p.status === "processing" ? 1 : 0);
+          platBreakdown[normPlat] += p.impressions || (p.status === "completed" ? 1 : 0);
         }
       });
 
