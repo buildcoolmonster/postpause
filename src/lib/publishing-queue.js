@@ -71,9 +71,10 @@ async function poll(db, post, apiKey, cost, fetchResult) {
   });
 }
 
-export async function processQueue({ db, userId, apiKey, cost, submit, fetchResult = fetch }) {
-  if (!userId || !apiKey) throw new Error("Publishing is not configured.");
-  const scope = { userId, platform: { not: CALENDAR_ONLY } };
+export async function processQueue({ db, userId, allUsers = false, apiKey, cost, submit, fetchResult = fetch }) {
+  if ((!userId && !allUsers) || !apiKey) throw new Error("Publishing is not configured.");
+  const scope = { platform: { not: CALENDAR_ONLY } };
+  if (userId) scope.userId = userId;
   const [due, processing] = await Promise.all([
     db.scheduledPost.findMany({
       where: { ...scope, status: "scheduled", scheduledAt: { lte: new Date() } },

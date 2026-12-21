@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getVerifiedSession } from "@/lib/auth";
+import { getVerifiedSession, isOwner } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DemoStore } from "@/lib/demo-store";
 import config from "@/lib/config";
-import { SocialAccountStore } from "@/lib/integrations/social-manager";
+import { listAccounts } from "@/lib/integrations/social-manager";
 
 function extractMetrics(post) {
   const { impressions = post.publishResult?.views ?? 0, reach = 0,
@@ -61,54 +61,8 @@ export async function GET(req) {
       posts = DemoStore.getPosts().filter(post => post.userId === userId);
     }
 
-    // 2. Fetch real connected accounts
-    const connectedAccounts = [];
-    const seenAccIds = new Set();
-    const apiKey = config.ai.apiKey;
-
-    if (apiKey) {
-      try {
-        const extRes = await fetch(`https://api.muapi.ai/api/v1/social/ext/accounts?external_user_id=${encodeURIComponent(email)}`, {
-          headers: { "x-api-key": apiKey },
-          signal: AbortSignal.timeout(3000),
-        });
-        if (extRes.ok) {
-          const extAccounts = await extRes.json();
-          if (Array.isArray(extAccounts)) {
-            extAccounts.forEach((acc) => {
-              if (!seenAccIds.has(acc.id)) {
-                seenAccIds.add(acc.id);
-                connectedAccounts.push(acc);
-              }
-            });
-          }
-        }
-      } catch (_) {}
-
-      try {
-        const devRes = await fetch("https://muapi.ai/api/social/accounts", {
-          headers: { "x-api-key": apiKey },
-          signal: AbortSignal.timeout(3000),
-        });
-        if (devRes.ok) {
-          const devAccounts = await devRes.json();
-          if (Array.isArray(devAccounts)) {
-            devAccounts.forEach((acc) => {
-              if (!seenAccIds.has(acc.id)) {
-                seenAccIds.add(acc.id);
-                connectedAccounts.push(acc);
-              }
-            });
-          }
-        }
-      } catch (_) {}
-    }
-
-    if (connectedAccounts.length === 0) {
-      const fallbackAccounts = SocialAccountStore.getAll();
-      connectedAccounts.push(...fallbackAccounts);
-    }
-
+    const connectedAccounts = await listAccounts(email, config.ai.apiKey, isOwner(email))
+      .catch(() => []);
     const totalChannels = connectedAccounts.length;
 
     // 3. Time range date boundaries

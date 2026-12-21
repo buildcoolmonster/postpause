@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getVerifiedSession } from "@/lib/auth";
+import { getVerifiedSession, isOwner } from "@/lib/auth";
 import config from "@/lib/config";
 
 export async function POST(req) {
@@ -20,35 +20,38 @@ export async function POST(req) {
     const finalRedirect = redirectUrl || `${config.auth.url}/integrations`;
     const plat = (platform || "").toLowerCase().replace("x_twitter", "x").replace("twitter", "x");
 
-    // 1. Check if platform has a dedicated developer connect-url endpoint in MuAPI (e.g. youtube, tiktok, instagram, facebook)
-    const connectUrlPlatforms = ["youtube", "tiktok", "instagram", "facebook"];
-    if (connectUrlPlatforms.includes(plat)) {
-      try {
-        const endpoint = `https://api.muapi.ai/api/v1/social/${plat}/connect-url`;
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": apiKey
-          },
-          body: JSON.stringify({
-            external_user_id: extUserId,
-            redirect_to: finalRedirect
-          })
-        });
+    const connectUrlPlatforms = ["youtube", "tiktok", "instagram", "facebook", "x", "threads", "linkedin", "pinterest"];
+    if (!connectUrlPlatforms.includes(plat)) {
+      return NextResponse.json({ error: "Unsupported platform" }, { status: 400 });
+    }
+    try {
+      const endpoint = `https://api.muapi.ai/api/v1/social/${plat}/connect-url`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey
+        },
+        body: JSON.stringify({
+          external_user_id: extUserId,
+          redirect_to: finalRedirect
+        })
+      });
 
-        if (res.ok) {
-          const data = await res.json();
-          if (data.url) {
-            return NextResponse.json({ url: data.url });
-          }
+      if (res.ok) {
+        const data = await res.json();
+        if (data.url) {
+          return NextResponse.json({ url: data.url });
         }
-      } catch (err) {
-        console.warn(`[CONNECT_URL_FALLBACK] Dedicated endpoint failed for ${plat}:`, err.message);
       }
+    } catch (err) {
+      console.warn(`[CONNECT_URL_FALLBACK] Dedicated endpoint failed for ${plat}:`, err.message);
     }
 
-    // 2. For platforms like x, linkedin, threads, pinterest (or fallback for above):
+    if (!isOwner(extUserId)) {
+      return NextResponse.json({ error: "Individual connections are unavailable for this platform." }, { status: 502 });
+    }
+    // Only the owner may connect a first-party account.
     // Call MuAPI social connect endpoint server-side with the developer x-api-key.
     // MuAPI responds with HTTP 307 redirect whose Location header contains the OAuth URL.
     const encodedName = encodeURIComponent(accountName || `${plat.toUpperCase()} Account`);

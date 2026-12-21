@@ -34,8 +34,8 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ success: true, message: "Post deleted" });
   } catch (error) {
-    console.error("[DELETE_POST_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    console.error("[DELETE_POST_ERROR]", error?.code ?? "unexpected");
+    return NextResponse.json({ error: "Unable to complete the post request. Please retry." }, { status: 500 });
   }
 }
 
@@ -123,7 +123,7 @@ export async function PATCH(req, { params }) {
     if (!updated) return conflict();
     return NextResponse.json(updated);
   } catch (error) {
-    console.error("[PATCH_POST_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    console.error("[PATCH_POST_ERROR]", error?.code ?? "unexpected");
+    return NextResponse.json({ error: "Unable to complete the post request. Please retry." }, { status: 500 });
   }
 }

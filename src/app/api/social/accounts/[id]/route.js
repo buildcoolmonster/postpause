@@ -1,95 +1,35 @@
-import { NextResponse } from "next/server";
-import { getVerifiedSession } from "@/lib/auth";
+import { getVerifiedSession, isOwner } from "@/lib/auth";
 import config from "@/lib/config";
-import { SocialAccountStore } from "@/lib/integrations/social-manager";
+import { listAccounts, EXTERNAL_ACCOUNTS, OWNER_ACCOUNTS } from "@/lib/integrations/social-manager";
 
-// DELETE: Disconnect account
-export async function DELETE(req, { params }) {
+async function changeAccount(req, { params }) {
+  const session = await getVerifiedSession();
+  if (!session?.user) return new Response("Unauthorized", { status: 401 });
+  const { email } = session.user;
+  const { id } = await params;
+  const key = config.ai.apiKey;
   try {
-    const session = await getVerifiedSession();
-    if (!session?.user) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const { id } = await params;
-    const apiKey = config.ai.apiKey;
-
-    if (apiKey) {
-      // Try external endpoint first, then first-party endpoint
-      let res = await fetch(`https://api.muapi.ai/api/v1/social/ext/accounts/${id}`, {
-        method: "DELETE",
-        headers: { "x-api-key": apiKey }
-      });
-
-      if (!res.ok) {
-        res = await fetch(`https://muapi.ai/api/social/accounts/${id}`, {
-          method: "DELETE",
-          headers: { "x-api-key": apiKey }
-        });
+    const accounts = await listAccounts(email, key, isOwner(email));
+    const account = accounts.find(a => String(a.id) === id);
+    if (!account) return Response.json({ error: "Account not found" }, { status: 404 });
+    const base = account.ownerManaged ? OWNER_ACCOUNTS : EXTERNAL_ACCOUNTS;
+    const headers = { "x-api-key": key };
+    let body;
+    if (req.method === "PATCH") {
+      const name = (await req.json()).accountName;
+      if (typeof name !== "string" || !name.trim()) {
+        return Response.json({ error: "Enter an account name" }, { status: 400 });
       }
-
-      if (res.ok) {
-        SocialAccountStore.delete(id);
-        return NextResponse.json({ success: true });
-      }
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify({ account_name: name.trim() });
     }
-
-    // Fallback to local store
-    SocialAccountStore.delete(id);
-    return NextResponse.json({ success: true, local: true });
-  } catch (error) {
-    console.error("[DISCONNECT_ACCOUNT_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    const result = await fetch(base + "/" + account.id, { method: req.method, headers, body });
+    if (!result.ok) throw new Error("Provider rejected change");
+    return Response.json({ success: true });
+  } catch {
+    return Response.json({ error: "Unable to update the connected account." }, { status: 502 });
   }
 }
 
-// PATCH: Rename account
-export async function PATCH(req, { params }) {
-  try {
-    const session = await getVerifiedSession();
-    if (!session?.user) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const { id } = await params;
-    const { accountName } = await req.json();
-    const apiKey = config.ai.apiKey;
-
-    if (apiKey) {
-      // Try external endpoint first, then first-party endpoint
-      let res = await fetch(`https://api.muapi.ai/api/v1/social/ext/accounts/${id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey
-        },
-        body: JSON.stringify({ account_name: accountName })
-      });
-
-      if (!res.ok) {
-        res = await fetch(`https://muapi.ai/api/social/accounts/${id}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": apiKey
-          },
-          body: JSON.stringify({ account_name: accountName })
-        });
-      }
-
-      if (res.ok) {
-        const data = await res.json();
-        SocialAccountStore.update(id, { account_name: accountName });
-        return NextResponse.json(data);
-      }
-    }
-
-    // Fallback to local store
-    const updated = SocialAccountStore.update(id, { account_name: accountName });
-    return NextResponse.json(updated || { id, account_name: accountName });
-  } catch (error) {
-    console.error("[RENAME_ACCOUNT_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
-  }
-}
-
+export const DELETE = changeAccount;
+export const PATCH = changeAccount;

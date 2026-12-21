@@ -444,11 +444,11 @@ export default function AgentWorkspace() {
     };
   }, [status]);
 
-  // Hydrate threads from localStorage safely
+  const threadKey = `social_agent_threads:${session?.user?.id}`;
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const saved = localStorage.getItem("social_agent_threads");
+        const saved = localStorage.getItem(threadKey);
         if (saved) {
           let parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -459,7 +459,7 @@ export default function AgentWorkspace() {
                 content: sanitizeText(m.content),
               })),
             }));
-            localStorage.setItem("social_agent_threads", JSON.stringify(parsed));
+            localStorage.setItem(threadKey, JSON.stringify(parsed));
             setThreads(parsed);
             setActiveThreadId(parsed[0].id);
             setMessages(parsed[0].messages || []);
@@ -487,9 +487,9 @@ export default function AgentWorkspace() {
       setThreads([initialThread]);
       setActiveThreadId(initialThread.id);
       setMessages(initialThread.messages);
-      localStorage.setItem("social_agent_threads", JSON.stringify([initialThread]));
+      localStorage.setItem(threadKey, JSON.stringify([initialThread]));
     });
-  }, []);
+  }, [threadKey]);
 
   // Abort active stream on unmount
   useEffect(() => {
@@ -528,13 +528,13 @@ export default function AgentWorkspace() {
     }
   }, [messages, statusLabel, isStreaming]);
 
-  const persistThreads = (nextThreads) => {
+  const persistThreads = useCallback((nextThreads) => {
     try {
-      localStorage.setItem("social_agent_threads", JSON.stringify(nextThreads));
+      localStorage.setItem(threadKey, JSON.stringify(nextThreads));
     } catch {
       // Storage quota full
     }
-  };
+  }, [threadKey]);
 
   const updateThreadMessages = useCallback((threadId, newMessages, customTitle = null) => {
     setThreads((prev) => {
@@ -551,7 +551,7 @@ export default function AgentWorkspace() {
       persistThreads(updated);
       return updated;
     });
-  }, []);
+  }, [persistThreads]);
 
   const toggleChannel = (key) => {
     setSelectedChannels((prev) =>

@@ -3,10 +3,9 @@ let fallbackMediaAssets = [];
 
 export const MediaStore = {
   getAll: (userId) => {
-    if (!userId) return [...fallbackMediaAssets];
     return fallbackMediaAssets.filter((a) => a.userId === userId);
   },
-  getById: (id) => fallbackMediaAssets.find((a) => a.id === id),
+  getById: (id, userId) => fallbackMediaAssets.find((a) => a.id === id && a.userId === userId),
   add: (asset) => {
     const newAsset = {
       id: "media-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
@@ -20,8 +19,8 @@ export const MediaStore = {
     fallbackMediaAssets.unshift(newAsset);
     return newAsset;
   },
-  update: (id, data) => {
-    const idx = fallbackMediaAssets.findIndex((a) => a.id === id);
+  update: (id, userId, data) => {
+    const idx = fallbackMediaAssets.findIndex((a) => a.id === id && a.userId === userId);
     if (idx !== -1) {
       fallbackMediaAssets[idx] = {
         ...fallbackMediaAssets[idx],
@@ -32,9 +31,9 @@ export const MediaStore = {
     }
     return null;
   },
-  delete: (id) => {
+  delete: (id, userId) => {
     const initialLen = fallbackMediaAssets.length;
-    fallbackMediaAssets = fallbackMediaAssets.filter((a) => a.id !== id);
+    fallbackMediaAssets = fallbackMediaAssets.filter((a) => a.id !== id || a.userId !== userId);
     return fallbackMediaAssets.length < initialLen;
   },
 };

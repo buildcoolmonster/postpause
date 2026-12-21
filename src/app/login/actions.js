@@ -1,6 +1,15 @@
 "use server";
 
-import { isOwner, neonAuth, ownerEmail } from "@/lib/auth";
+import { neonAuth } from "@/lib/auth";
+
+import { signupPasswordError } from "../../lib/password-policy.js";
+
+const unavailable = { error: "Authentication is unavailable. Please try again later." };
+
+function failure(error, message) {
+  if (error?.status === 429) return { error: "Too many attempts. Please wait and try again." };
+  return error?.status >= 500 ? unavailable : { error: message };
+}
 
 export async function logout() {
   const auth = neonAuth();
@@ -10,41 +19,37 @@ export async function logout() {
 }
 
 export async function authenticate(form) {
-  const auth = neonAuth();
+  if (typeof form?.get !== "function") return { error: "Invalid request." };
   const mode = form.get("mode");
   const email = String(form.get("email") || "").trim().toLowerCase();
   const code = String(form.get("code") || "").trim();
   const password = form.get("password");
 
-  if (!ownerEmail()) {
-    return { error: "Workspace setup is incomplete. Set POSTPAUSE_OWNER_EMAIL and redeploy." };
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) {
+    return { error: "Enter a valid email address." };
   }
-  if (!auth) {
-    return { error: "Sign-in setup is incomplete. Check the database and Neon Auth settings." };
-  }
-  if (!isOwner(email)) {
-    return { error: "This email does not match the workspace owner. Check POSTPAUSE_OWNER_EMAIL in the deployed app." };
-  }
-  const unavailable = { error: "Authentication is unavailable. Please try again later." };
 
   try {
+    const auth = neonAuth();
+    if (!auth) return unavailable;
     if (mode === "verify") {
       if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit code." };
       const { error } = await auth.emailOtp.verifyEmail({ email, otp: code });
-      if (error) return { error: "That code is invalid or expired. Request a new one." };
+      if (error) return failure(error, "That code is invalid or expired. Request a new one.");
       return { verified: true };
     }
     if (mode === "resend") {
       const { error } = await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
-      return error ? { error: "Could not send a code. Wait a moment and retry." } : { sent: true };
+      return error ? failure(error, "Could not send a code. Wait a moment and retry.") : { sent: true };
     }
     if (typeof password !== "string" || !password || password.length > 128) {
       return { error: "Enter a password of up to 128 characters." };
     }
     if (mode === "signup") {
-      if (password.length < 8) return { error: "Use at least 8 characters." };
+      const issue = signupPasswordError(password, email);
+      if (issue) return { error: issue };
       const { error } = await auth.signUp.email({ email, password, name: email.split("@")[0] });
-      if (error) return { error: "Unable to create the account. If registered, log in." };
+      if (error) return failure(error, "Unable to create the account. If registered, log in.");
       return { verify: true };
     }
     if (mode !== "login") return { error: "Invalid request." };
@@ -52,8 +57,7 @@ export async function authenticate(form) {
     if (error?.code === "EMAIL_NOT_VERIFIED" || (!error && data?.user?.emailVerified === false)) {
       return { verify: true };
     }
-    if (error?.status >= 500) return unavailable;
-    if (error || data?.user?.emailVerified !== true) return { error: "Check your email and password." };
+    if (error || data?.user?.emailVerified !== true) return failure(error, "Check your email and password.");
     return { success: true };
   } catch {
     return unavailable;

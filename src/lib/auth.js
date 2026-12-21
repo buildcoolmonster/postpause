@@ -5,7 +5,7 @@ import { createNeonAuth } from "@neon/auth/next/server";
 import { prisma } from "./prisma";
 
 // Older deployments used the previous spelling of the owner variable.
-export function ownerEmail() {
+function ownerEmail() {
   const email = (process.env.POSTPAUSE_OWNER_EMAIL ?? process.env.POSTPOSE_OWNER_EMAIL)?.trim();
   // Dashboard values can contain literal quotes when copied from a dotenv file.
   return email?.replace(/^(['"])(.*)\1$/, "$2").trim().toLowerCase();
@@ -15,6 +15,9 @@ export function neonAuth() {
   const baseUrl = process.env.NEON_AUTH_BASE_URL;
   const secret = process.env.NEON_AUTH_COOKIE_SECRET;
   if (!baseUrl || !secret || secret.length < 32 || !process.env.DATABASE_URL) return null;
+  if (!URL.canParse(baseUrl)) return null;
+  const url = new URL(baseUrl);
+  if (url?.protocol !== "https:" || url.username || url.password) return null;
   return createNeonAuth({ baseUrl, cookies: { secret } });
 }
 
@@ -32,16 +35,19 @@ export const getVerifiedSession = cache(async () => {
 
   const { data, error } = await auth.getSession({ query: { disableCookieCache: "true" } });
   const identity = data?.user;
-  if (error || !data?.session || identity?.emailVerified !== true || !isOwner(identity.email)) {
+  if (error || !data?.session || identity?.emailVerified !== true || !identity?.email?.trim()) {
     return null;
   }
 
   const email = identity.email.trim().toLowerCase();
-  const user = await prisma.user.upsert({
+  const lookup = {
     where: { email },
-    create: { email, name: identity.name, emailVerified: new Date() },
-    update: {},
     select: { id: true, email: true, name: true, image: true, credits: true },
+  };
+  const user = await prisma.user.findUnique(lookup) ?? await prisma.user.upsert({
+    ...lookup,
+    create: { email, name: identity.name, emailVerified: new Date() },
+    update: { email },
   });
   return { user };
 });

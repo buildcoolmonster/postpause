@@ -1,4 +1,3 @@
-import { APP_NAME } from "@/lib/brand";
 /**
  * Social Media Integrations Manager
  * Central registry and dispatcher for all supported social platforms.
@@ -122,81 +121,50 @@ export const PLATFORMS_CONFIG = {
   }
 };
 
-// In-memory store for connected accounts (used when running in demo/offline mode or alongside DB)
-let fallbackAccounts = [
-  {
-    id: 101,
-    platform: 1,
-    platform_name: "youtube",
-    account_name: `${APP_NAME} YouTube`,
-    platform_user_id: "UC_demo_yt_101",
-    connected_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-    status: "active"
-  },
-  {
-    id: 102,
-    platform: 2,
-    platform_name: "tiktok",
-    account_name: `${APP_NAME} TikTok`,
-    platform_user_id: "@postpause_tiktok",
-    connected_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-    status: "active"
-  },
-  {
-    id: 103,
-    platform: 4,
-    platform_name: "x_twitter",
-    account_name: `${APP_NAME} (@postpause)`,
-    platform_user_id: "148920194820",
-    connected_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    status: "active"
-  },
-  {
-    id: 104,
-    platform: 3,
-    platform_name: "instagram",
-    account_name: "postpause_official",
-    platform_user_id: "ig_business_104",
-    connected_at: new Date(Date.now() - 86400000).toISOString(),
-    status: "active"
-  }
-];
+export const EXTERNAL_ACCOUNTS = "https://api.muapi.ai/api/v1/social/ext/accounts";
+export const OWNER_ACCOUNTS = "https://muapi.ai/api/social/accounts";
 
-export const SocialAccountStore = {
-  getAll: () => [...fallbackAccounts],
-  getByPlatform: (platformName) => {
-    return fallbackAccounts.filter(
-      (a) => a.platform_name === platformName || a.platform === PLATFORMS_CONFIG[platformName]?.platformId
-    );
-  },
-  getById: (id) => fallbackAccounts.find((a) => a.id === parseInt(id) || a.id === id),
-  add: (account) => {
-    const newId = Math.max(100, ...fallbackAccounts.map((a) => (typeof a.id === "number" ? a.id : 100))) + 1;
-    const config = PLATFORMS_CONFIG[account.platform_name] || {};
-    const entry = {
-      id: newId,
-      platform: config.platformId || 99,
-      platform_name: account.platform_name,
-      account_name: account.account_name || `${config.name || "Social"} Channel`,
-      platform_user_id: account.platform_user_id || `user_${Date.now()}`,
-      connected_at: new Date().toISOString(),
-      status: "active",
-      accessToken: account.accessToken || "mock_token_" + Date.now()
-    };
-    fallbackAccounts.push(entry);
-    return entry;
-  },
-  update: (id, data) => {
-    const idx = fallbackAccounts.findIndex((a) => a.id === parseInt(id) || a.id === id);
-    if (idx !== -1) {
-      fallbackAccounts[idx] = { ...fallbackAccounts[idx], ...data };
-      return fallbackAccounts[idx];
+function platformKey(name) {
+  const key = name?.toLowerCase();
+  return key === "x" || key === "twitter" ? "x_twitter" : key;
+}
+
+// Never trust a client-supplied account ID or expose provider credentials.
+export async function listAccounts(email, apiKey, includeOwner = false) {
+  if (!email || !apiKey) return [];
+  const accounts = new Map();
+  const sources = [EXTERNAL_ACCOUNTS + "?external_user_id=" + encodeURIComponent(email)];
+  if (includeOwner) sources.push(OWNER_ACCOUNTS);
+  const results = await Promise.allSettled(sources.map(async url => {
+    const res = await fetch(url, {
+      headers: { "x-api-key": apiKey }, cache: "no-store", signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error("Account lookup failed");
+    return res.json();
+  }));
+
+  for (const [index, result] of results.entries()) {
+    if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
+    for (const account of result.value) {
+      if (account.external_user_id && account.external_user_id !== email) continue;
+      if (account.connected === false) continue;
+      const id = Number(account.id);
+      const platform = platformKey(account.platform_name);
+      const info = PLATFORMS_CONFIG[platform];
+      if (!info?.platformId || !Number.isSafeInteger(id) || id <= 0 || accounts.has(id)) continue;
+      accounts.set(id, {
+        id, platform: info.platformId, platform_name: platform,
+        account_name: account.account_name || info.name + " Account",
+        platform_user_id: account.platform_user_id, connected_at: account.connected_at,
+        ownerManaged: index === 1,
+      });
     }
-    return null;
-  },
-  delete: (id) => {
-    const initialLen = fallbackAccounts.length;
-    fallbackAccounts = fallbackAccounts.filter((a) => a.id !== parseInt(id) && a.id !== id);
-    return fallbackAccounts.length < initialLen;
   }
-};
+  if (results.every(r => r.status === "rejected")) throw new Error("Account lookup failed");
+  return [...accounts.values()];
+}
+
+export function publishingAccount(accounts, post) {
+  return accounts.find(account => account.id === post.accountId &&
+    account.platform_name === platformKey(post.platform));
+}

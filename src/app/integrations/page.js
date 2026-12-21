@@ -109,7 +109,7 @@ export default function IntegrationsPage() {
     // Read browser-only preferences after hydration.
     const frame = requestAnimationFrame(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem("requested_platforms") || "[]");
+        const saved = JSON.parse(localStorage.getItem(`requested_platforms:${session?.user?.id}`) || "[]");
         if (Array.isArray(saved)) setRequestedPlatforms(saved);
       } catch {
         // Ignore invalid or unavailable local storage.
@@ -117,7 +117,7 @@ export default function IntegrationsPage() {
     });
     return () => cancelAnimationFrame(frame);
 
-  }, []);
+  }, [session?.user?.id]);
 
   const fetchAccounts = useCallback((signal) => {
     fetch("/api/social/accounts", { signal })
@@ -128,7 +128,7 @@ export default function IntegrationsPage() {
         setAccounts(fetchedAccounts);
 
         // Auto-rename YouTube account if there's a pending label
-        const pendingYoutubeLabel = localStorage.getItem("pending_youtube_label");
+        const pendingYoutubeLabel = localStorage.getItem(`pending_youtube_label:${session.user.id}`);
         if (pendingYoutubeLabel && session?.user?.email) {
           const email = session.user.email;
           const targetAccount = fetchedAccounts.find(
@@ -149,7 +149,7 @@ export default function IntegrationsPage() {
                         : a
                     )
                   );
-                  localStorage.removeItem("pending_youtube_label");
+                  localStorage.removeItem(`pending_youtube_label:${session.user.id}`);
                 }
               })
               .catch((err) => console.error("Failed to auto-rename YouTube account:", err));
@@ -187,7 +187,7 @@ export default function IntegrationsPage() {
     setConnectingPlatform(null);
 
     if (platform.key === "youtube" && label) {
-      localStorage.setItem("pending_youtube_label", label);
+      localStorage.setItem(`pending_youtube_label:${session.user.id}`, label);
     }
 
     try {
@@ -270,7 +270,7 @@ export default function IntegrationsPage() {
       // Save locally
       const updated = [...requestedPlatforms, platform.name];
       setRequestedPlatforms(updated);
-      localStorage.setItem("requested_platforms", JSON.stringify(updated));
+      localStorage.setItem(`requested_platforms:${session?.user?.id}`, JSON.stringify(updated));
 
       setInterestCounts((prev) => ({
         ...prev,

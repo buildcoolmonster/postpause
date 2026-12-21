@@ -1,3 +1,6 @@
+import { isOwner } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { listAccounts, publishingAccount } from "@/lib/integrations/social-manager";
 import { UserService } from "@/lib/services/user";
 import { buildPublishRequest } from "@/lib/publish-request";
 import config from "@/lib/config";
@@ -27,24 +30,13 @@ async function triggerMuApiPublish(platform, payload) {
 }
 
 export async function submitPost(post) {
-  // The local demo has no provider or credit ledger.
-  if (!config.ai.apiKey) {
-    if (!process.env.DATABASE_URL) return { status: "completed", error: null };
-    return { status: "failed", error: "Publishing is not configured." };
-  }
+  if (!config.ai.apiKey) return { status: "failed", error: "Publishing is not configured." };
   const cost = config.ai.generationCost || 1;
-  let accountId = post.accountId;
-  if (!accountId || accountId === 101) {
-    const response = await fetch("https://muapi.ai/api/social/accounts", {
-      headers: { "x-api-key": config.ai.apiKey },
-      signal: AbortSignal.timeout(5000),
-    });
-    const accounts = response.ok ? await response.json() : [];
-    const platform = post.platform.replace("x_twitter", "x").replace("twitter", "x");
-    const match = accounts.find(a => a.platform_name?.toLowerCase() === platform);
-    if (!match) throw new Error("No connected account found for this channel.");
-    accountId = Number(match.id);
-  }
+  const user = await prisma.user.findUnique({ where: { id: post.userId }, select: { email: true } });
+  const accounts = await listAccounts(user?.email, config.ai.apiKey, isOwner(user?.email));
+  const account = publishingAccount(accounts, post);
+  if (!account) throw new Error("Reconnect or select your own account for this channel.");
+  const accountId = account.id;
 
   await UserService.deductCredits(post.userId, cost);
   try {

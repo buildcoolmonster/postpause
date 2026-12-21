@@ -22,15 +22,15 @@ export async function GET(req) {
       return NextResponse.json(DemoStore.getPosts().filter(post => post.userId === userId));
     }
     // Keep the calendar fallback for installations without a cron service.
-    if (config.ai.apiKey) await runPublishing(userId);
+    if (config.ai.apiKey) await runPublishing({ userId });
     const posts = await prisma.scheduledPost.findMany({
       where: { userId },
       orderBy: { scheduledAt: "desc" },
     });
     return NextResponse.json(posts);
   } catch (error) {
-    console.error("[GET_POSTS_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    console.error("[GET_POSTS_ERROR]", error?.code ?? "unexpected");
+    return NextResponse.json({ error: "Unable to complete the post request. Please retry." }, { status: 500 });
   }
 }
 
@@ -83,7 +83,7 @@ export async function POST(req) {
       const data = {
         userId,
         platform,
-        accountId: local ? 0 : Number.parseInt(accountId, 10) || 101,
+        accountId: local ? 0 : Number.parseInt(accountId, 10) || 0,
         accountName: local ? "Calendar only" : body.accountNames?.[accountId] || body.accountName || platform,
         ...content,
         customTag: body.customTag || null,
@@ -116,7 +116,7 @@ export async function POST(req) {
       count: createdPosts.length
     });
   } catch (error) {
-    console.error("[POST_POSTS_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    console.error("[POST_POSTS_ERROR]", error?.code ?? "unexpected");
+    return NextResponse.json({ error: "Unable to complete the post request. Please retry." }, { status: 500 });
   }
 }

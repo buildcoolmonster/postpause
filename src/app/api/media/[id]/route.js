@@ -34,11 +34,11 @@ export async function PATCH(req, { params }) {
           data: updateData,
         });
       } else {
-        updatedAsset = MediaStore.update(id, updateData);
+        updatedAsset = MediaStore.update(id, userId, updateData);
       }
     } catch (e) {
       console.warn("[MEDIA_PATCH_DB_FALLBACK] Updating MediaStore:", e.message);
-      updatedAsset = MediaStore.update(id, updateData);
+      updatedAsset = MediaStore.update(id, userId, updateData);
     }
 
     if (!updatedAsset) {
@@ -73,11 +73,11 @@ export async function DELETE(req, { params }) {
           where: { id },
         });
       } else {
-        MediaStore.delete(id);
+        MediaStore.delete(id, userId);
       }
     } catch (e) {
       console.warn("[MEDIA_DELETE_DB_FALLBACK] Deleting from MediaStore:", e.message);
-      MediaStore.delete(id);
+      MediaStore.delete(id, userId);
     }
 
     return NextResponse.json({ success: true, message: "Asset deleted successfully" });

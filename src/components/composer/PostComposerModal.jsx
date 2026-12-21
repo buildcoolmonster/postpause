@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from "@/lib/session-client";
 import { APP_NAME } from "@/lib/brand";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -142,6 +143,7 @@ function initialSchedule(initialDate, post) {
 }
 
 function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = false, initialOpenAiWriter = false, onPostSaved }) {
+  const { data: session } = useSession();
   const editing = Boolean(initialPost?.id);
   const initialChannels = (initialPost?.platforms || [initialPost?.platform])
     .filter(key => PLATFORMS.some(p => p.key === key));
@@ -329,7 +331,7 @@ function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = fals
 
   const activeAccounts = connectedAccounts.filter(a => getPlatformKey(a) === activePreviewPlatform);
   const account = activeAccounts.find(a => a.id === platformAccountMap[activePreviewPlatform]) || activeAccounts[0];
-  const accountId = String(account?.id || initialPost?.accountId || 101);
+  const accountId = String(account?.id || initialPost?.accountId || 0);
   const accountName = account?.account_name || initialPost?.accountName || APP_NAME;
 
   // Connected vs Unconnected platforms
@@ -350,7 +352,7 @@ function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = fals
 
     const label = accountNameInput.trim();
     if (connectingPlatform.key === "youtube" && label) {
-      localStorage.setItem("pending_youtube_label", label);
+      localStorage.setItem(`pending_youtube_label:${session.user.id}`, label);
     }
 
     try {
@@ -575,9 +577,11 @@ function PostEditor({ onClose, initialDate, initialPost, defaultScheduled = fals
         platforms: selectedPlatforms,
         status: draft ? "draft" : undefined,
         action: !draft && !willSchedule ? "publish_now" : undefined,
-        accountId: parseInt(accountId) || 101,
+        accountId: Number(accountId),
         accountName,
-        platformAccountMap,
+        platformAccountMap: Object.fromEntries(selectedPlatforms.map(key => [
+          key, platformAccountMap[key] || connectedAccounts.find(a => getPlatformKey(a) === key)?.id,
+        ])),
         accountNames: Object.fromEntries(connectedAccounts.map(account => [account.id, account.account_name])),
         platformOverrides,
         title,

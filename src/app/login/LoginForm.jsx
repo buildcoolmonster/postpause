@@ -13,6 +13,7 @@ import {
   FiUserPlus,
 } from "react-icons/fi";
 
+import { MIN_PASSWORD_LENGTH } from "../../lib/password-policy.js";
 import { authenticate } from "./actions";
 
 /**
@@ -273,7 +274,7 @@ export default function LoginForm() {
                       name="password"
                       placeholder="Password"
                       required
-                      minLength={signup ? 8 : 1}
+                      minLength={signup ? MIN_PASSWORD_LENGTH : 1}
                       maxLength={128}
                       autoComplete={
                         signup ? "new-password" : "current-password"
@@ -297,7 +298,7 @@ export default function LoginForm() {
                   </div>
                   {signup && (
                     <p className="mt-2 px-0.5 text-xs text-zinc-500">
-                      Use at least 8 characters. You&apos;ll verify your email
+                      Use at least {MIN_PASSWORD_LENGTH} characters. You&apos;ll verify your email
                       before entering the studio.
                     </p>
                   )}

@@ -1,8 +1,9 @@
 "use client";
 
+import toast from "react-hot-toast";
 import { APP_NAME } from "@/lib/brand";
 import { useSession, signIn } from "@/lib/session-client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import {
   FaClock,
   FaExclamationTriangle,
@@ -27,6 +28,18 @@ const PLATFORM_PILL_STYLES = {
   x_twitter: "bg-zinc-100 text-zinc-800 border-zinc-200 dark:bg-zinc-500/15 dark:text-zinc-200 dark:border-zinc-500/30",
 };
 
+async function fetchPosts(signal) {
+  const res = await fetch("/api/posts", { signal });
+  if (!res.ok) throw new Error("Posts unavailable");
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("Invalid posts response");
+  return data;
+}
+
+function reportLoadError() {
+  toast.error("Unable to load posts. Please reload the calendar.", { id: "load-posts" });
+}
+
 export default function WorkspaceDashboard() {
   const { status } = useSession();
   const [posts, setPosts] = useState([]);
@@ -42,27 +55,13 @@ export default function WorkspaceDashboard() {
   const [viewingPost, setViewingPost] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchPosts = useCallback(async () => {
-    try {
-      const res = await fetch("/api/posts");
-      if (res.ok) {
-        const data = await res.json();
-        setPosts(Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      console.warn("Error fetching posts:", err);
-    }
-  }, []);
-
   useEffect(() => {
     if (status !== "authenticated") return;
     let active = true;
-    fetch("/api/posts")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (active) setPosts(Array.isArray(data) ? data : []);
-      })
-      .catch((err) => console.warn("Error fetching posts:", err));
+    const controller = new AbortController();
+    fetchPosts(controller.signal)
+      .then(data => { if (active) setPosts(data); })
+      .catch(() => { if (active) reportLoadError(); });
     fetch("/api/social/accounts")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
@@ -70,6 +69,7 @@ export default function WorkspaceDashboard() {
       })
       .catch((err) => console.warn("Error fetching accounts:", err));
     return () => {
+      controller.abort();
       active = false;
     };
   }, [status]);
@@ -168,7 +168,7 @@ export default function WorkspaceDashboard() {
       if (res.ok) {
         const updated = await res.json();
         setViewingPost(updated);
-        fetchPosts();
+        fetchPosts().then(setPosts).catch(reportLoadError);
       } else {
         const data = await res.json();
         alert(data.error || "Failed to publish post.");
