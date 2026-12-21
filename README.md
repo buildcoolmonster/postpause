@@ -13,7 +13,7 @@ The core of PostPause comes from [Postiz-cheap](https://github.com/SamurAIGPT/po
 
 ## Run locally
 
-Use Node.js 24 and npm. The local demo runs without a database. For persistent posts and real publishing, configure PostgreSQL and Neon Auth.
+Use Node.js 24, npm, PostgreSQL and Neon Auth. Local development and production use the same owner sign-in.
 
 ```sh
 git clone https://github.com/bytescom/postpause.git
@@ -23,64 +23,38 @@ npm ci
 
 ### Environment variables
 
-Copy [.env.example](.env.example) to `.env` in the project root, or paste this block into a new `.env` file. Keep your real credentials out of Git. If you already use `.env.local`, check it for overrides. The Prisma CLI reads `.env` directly.
+For local development, copy [.env.example](.env.example) to `.env.local`. The app and Prisma both read this file. Keep it out of Git.
+
+For production, set the values in your hosting provider’s **Production** environment and redeploy. Enter the values without surrounding quotes. You do not need a second login or test credentials.
 
 ```dotenv
-# App URL and PostgreSQL
-NEXTAUTH_URL="http://localhost:3000"
+# Required for sign-in
 DATABASE_URL=""
-# Optional direct connection for Prisma CLI. Defaults to DATABASE_URL.
-DIRECT_URL=""
-
-# Neon Auth and workspace owner
 NEON_AUTH_BASE_URL=""
 NEON_AUTH_COOKIE_SECRET=""
 POSTPAUSE_OWNER_EMAIL=""
 
-# MuAPI for AI tools, connected accounts and publishing
+# Optional for sign-in
+NEXTAUTH_URL="http://localhost:3000"
+DIRECT_URL=""
 MUAPIAPP_API_KEY=""
-
-# Separate random secret for POST /api/cron/publish (at least 32 characters)
 CRON_SECRET=""
-
-# Optional Stripe checkout and webhook
-STRIPE_SECRET_KEY=""
-STRIPE_WEBHOOK_SECRET=""
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=""
-
-# Optional integration URL. Defaults to NEXTAUTH_URL.
-WEBHOOK_URL=""
-
-# Optional local test account. Disabled outside development.
-POSTPAUSE_DEV_TEST_LOGIN="false"
-POSTPAUSE_DEV_TEST_EMAIL=""
-POSTPAUSE_DEV_TEST_PASSWORD=""
-POSTPAUSE_DEV_TEST_SECRET=""
-POSTPAUSE_DEV_TEST_CODE=""
 ```
-
-### Set up the local demo
-
-To try the calendar without external services, leave the database and provider fields empty. Set `POSTPAUSE_DEV_TEST_LOGIN` to `true`, fill in the test email, password and six-digit code, and generate a separate secret of at least 32 characters for `POSTPAUSE_DEV_TEST_SECRET`.
-
-```sh
-npx prisma generate
-npm run dev
-```
-
-[Sign in](http://localhost:3000/login) with the test credentials. Demo posts are stored in memory and disappear on restart.
 
 ### Set up PostgreSQL and Neon Auth
 
-1. Set `DATABASE_URL` to your PostgreSQL connection string. If your provider uses a connection pool, put its direct connection string in `DIRECT_URL` for Prisma.
-2. In Neon Auth, enable email and password sign-in, require six-digit email verification, and add `http://localhost:3000` as a trusted origin. Set `NEON_AUTH_BASE_URL` to the auth endpoint and `POSTPAUSE_OWNER_EMAIL` to the email you’ll use to sign up.
-3. Generate a secret with the command below and paste the output into `NEON_AUTH_COOKIE_SECRET`. Use a different secret for each environment.
+1. Use the PostgreSQL connection string for `DATABASE_URL` and the Auth URL from the same Neon branch for `NEON_AUTH_BASE_URL`. Use `DIRECT_URL` only if Prisma needs a separate direct database connection.
+2. Enable email and password sign-in with six-digit email verification in Neon Auth. Add the application URL to trusted origins. Set `NEXTAUTH_URL` to the deployed URL in production.
+3. Set `POSTPAUSE_OWNER_EMAIL` to the one email address allowed to access the workspace. Use that exact address when signing up or logging in. If you see an owner mismatch, check the active deployment’s value before changing your password.
+4. Generate `NEON_AUTH_COOKIE_SECRET` once per environment with the command below. Keep the same value across deployments.
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Leave unused services blank. Add `MUAPIAPP_API_KEY` for AI and publishing. For Stripe testing, use test keys and configure one webhook at `/api/stripe/webhook` for `checkout.session.completed`. Keep live payments disabled until the displayed packs match checkout and duplicate webhook deliveries are handled.
+Add `MUAPIAPP_API_KEY` for AI and publishing. Set `CRON_SECRET` only for unattended publishing. Neither is required for login.
+
+Optional billing settings are separate from sign-in. For Stripe testing, use `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET` with one webhook at `/api/stripe/webhook`. Keep live payments disabled until the displayed packs match checkout and duplicate webhook deliveries are handled.
 
 For a new, empty database, run the following commands.
 
