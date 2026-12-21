@@ -43,6 +43,18 @@ const AUTH_COPY = {
     switchPrompt: "Already have an account?",
     switchAction: "Log in",
   },
+  forgot: {
+    heading: "Forgot your password?",
+    subtitle: "Enter your account email to request a six-digit reset code.",
+    cta: "Send reset code",
+    switchAction: "Back to login",
+  },
+  reset: {
+    heading: "Choose a new password",
+    subtitle: "If an account exists, a reset code will arrive at",
+    cta: "Reset password",
+    switchAction: "Back to login",
+  },
   verify: {
     heading: "Verify your email",
     subtitle: "Enter the six-digit code sent to",
@@ -107,13 +119,10 @@ export default function LoginForm() {
   const passwordId = useId();
   const codeId = useId();
 
-  const verifying = mode === "verify";
+  const resetting = mode === "reset";
+  const verifying = mode === "verify" || resetting;
   const signup = mode === "signup";
-  const copy = verifying
-    ? AUTH_COPY.verify
-    : signup
-      ? AUTH_COPY.signup
-      : AUTH_COPY.login;
+  const copy = AUTH_COPY[mode];
 
   const inputClass =
     "h-11 w-full rounded-xl border border-zinc-200/90 bg-white px-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 shadow-[0_1px_2px_rgba(0,0,0,0.02)] outline-none transition focus:border-zinc-400 focus:ring-4 focus:ring-zinc-900/5 disabled:opacity-60";
@@ -143,10 +152,13 @@ export default function LoginForm() {
     if (pending) return;
 
     const form = new FormData(event.currentTarget);
-    form.set(
-      "mode",
-      event.nativeEvent.submitter?.value === "resend" ? "resend" : mode
-    );
+    if (event.nativeEvent.submitter?.value === "resend") {
+      form.set("mode", resetting ? "forgot" : "resend");
+      form.delete("password");
+      form.delete("code");
+    } else {
+      form.set("mode", mode);
+    }
 
     setPending(true);
     setError("");
@@ -155,7 +167,13 @@ export default function LoginForm() {
     try {
       const result = await authenticate(form);
       if (result.error) setError(result.error);
-      else if (result.verify) switchMode("verify");
+      else if (result.resetRequested) {
+        switchMode("reset");
+        if (resetting) setNotice("If registered, check your inbox for a new code.");
+      } else if (result.passwordChanged) {
+        switchMode("login");
+        setNotice("Password updated. Log in with your new password.");
+      } else if (result.verify) switchMode("verify");
       else if (result.sent) setNotice("Check your inbox for a new code.");
       else if (result.verified) {
         switchMode("login");
@@ -243,7 +261,7 @@ export default function LoginForm() {
                 />
               </div>
 
-              {verifying ? (
+              {verifying && (
                 <div>
                   <label htmlFor={codeId} className="sr-only">
                     Verification code
@@ -260,10 +278,11 @@ export default function LoginForm() {
                     required
                   />
                 </div>
-              ) : (
+              )}
+              {mode !== "verify" && mode !== "forgot" && (
                 <div>
                   <label htmlFor={passwordId} className="sr-only">
-                    Password
+                    {resetting ? "New password" : "Password"}
                   </label>
                   <div className="relative">
                     <input
@@ -272,12 +291,12 @@ export default function LoginForm() {
                       className={`${inputClass} pr-10`}
                       type={showPassword ? "text" : "password"}
                       name="password"
-                      placeholder="Password"
+                      placeholder={resetting ? "New password" : "Password"}
                       required
-                      minLength={signup ? MIN_PASSWORD_LENGTH : 1}
+                      minLength={signup || resetting ? MIN_PASSWORD_LENGTH : 1}
                       maxLength={128}
                       autoComplete={
-                        signup ? "new-password" : "current-password"
+                        signup || resetting ? "new-password" : "current-password"
                       }
                     />
                     <button
@@ -296,6 +315,17 @@ export default function LoginForm() {
                       )}
                     </button>
                   </div>
+                  {mode === "login" && (
+                    <div className="mt-2 text-right">
+                      <button type="button" disabled={pending} onClick={() => switchMode("forgot")}
+                        className="cursor-pointer text-xs font-medium text-zinc-700 underline-offset-4 hover:underline">
+                        Forgot password?
+                      </button>
+                    </div>
+                  )}
+                  {resetting && (
+                    <p className="mt-2 text-xs text-zinc-500">Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+                  )}
                   {signup && (
                     <p className="mt-2 px-0.5 text-xs text-zinc-500">
                       Use at least {MIN_PASSWORD_LENGTH} characters. You&apos;ll verify your email
@@ -339,7 +369,7 @@ export default function LoginForm() {
                   formNoValidate
                   className="h-10 w-full cursor-pointer rounded-xl border border-zinc-200/90 bg-white text-xs font-medium text-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:bg-zinc-50 disabled:opacity-60"
                 >
-                  Resend verification code
+                  {resetting ? "Resend reset code" : "Resend verification code"}
                 </button>
               )}
             </form>

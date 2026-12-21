@@ -1,98 +1,20 @@
-import { NextResponse } from "next/server";
 import { getVerifiedSession, isOwner } from "@/lib/auth";
 import config from "@/lib/config";
+import { connectSocial } from "@/lib/integrations/connect";
 
 export async function POST(req) {
-  try {
-    const session = await getVerifiedSession();
-    if (!session?.user) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const { platform, accountName = "", redirectUrl } = await req.json();
-    const apiKey = config.ai.apiKey;
-
-    if (!apiKey) {
-      return NextResponse.json({ error: "MUAPIAPP_API_KEY is not configured" }, { status: 500 });
-    }
-
-    const extUserId = session.user.email;
-    const finalRedirect = redirectUrl || `${config.auth.url}/integrations`;
-    const plat = (platform || "").toLowerCase().replace("x_twitter", "x").replace("twitter", "x");
-
-    const connectUrlPlatforms = ["youtube", "tiktok", "instagram", "facebook", "x", "threads", "linkedin", "pinterest"];
-    if (!connectUrlPlatforms.includes(plat)) {
-      return NextResponse.json({ error: "Unsupported platform" }, { status: 400 });
-    }
-    try {
-      const endpoint = `https://api.muapi.ai/api/v1/social/${plat}/connect-url`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey
-        },
-        body: JSON.stringify({
-          external_user_id: extUserId,
-          redirect_to: finalRedirect
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data.url) {
-          return NextResponse.json({ url: data.url });
-        }
-      }
-    } catch (err) {
-      console.warn(`[CONNECT_URL_FALLBACK] Dedicated endpoint failed for ${plat}:`, err.message);
-    }
-
-    if (!isOwner(extUserId)) {
-      return NextResponse.json({ error: "Individual connections are unavailable for this platform." }, { status: 502 });
-    }
-    // Only the owner may connect a first-party account.
-    // Call MuAPI social connect endpoint server-side with the developer x-api-key.
-    // MuAPI responds with HTTP 307 redirect whose Location header contains the OAuth URL.
-    const encodedName = encodeURIComponent(accountName || `${plat.toUpperCase()} Account`);
-    const encodedRedirect = encodeURIComponent(finalRedirect);
-    const directUrl = `https://muapi.ai/api/social/${plat}/connect?account_name=${encodedName}&redirect_to=${encodedRedirect}`;
-
-    try {
-      const authRes = await fetch(directUrl, {
-        method: "GET",
-        headers: {
-          "x-api-key": apiKey
-        },
-        redirect: "manual"
-      });
-
-      const redirectLocation = authRes.headers.get("location");
-      if (redirectLocation) {
-        return NextResponse.json({ url: redirectLocation });
-      }
-
-      // If status is 200 and has url in json
-      if (authRes.ok) {
-        const text = await authRes.text();
-        try {
-          const json = JSON.parse(text);
-          if (json.url) return NextResponse.json({ url: json.url });
-        } catch (_) {}
-      }
-
-      const errText = await authRes.text().catch(() => "");
-      console.error(`[CONNECT_ERROR] ${plat} connect returned status ${authRes.status}:`, errText);
-      return NextResponse.json(
-        { error: `Failed to initiate ${plat} connection (${authRes.status}): ${errText || "Authorization failed"}` },
-        { status: authRes.status >= 400 ? authRes.status : 500 }
-      );
-    } catch (err) {
-      console.error(`[CONNECT_ERROR] Error fetching auth url for ${plat}:`, err);
-      return NextResponse.json({ error: `Connection failed: ${err.message}` }, { status: 500 });
-    }
-  } catch (error) {
-    console.error("[SOCIAL_CONNECT_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
-  }
+  const session = await getVerifiedSession();
+  if (!session?.user) return Response.json({ error: "Please sign in again." }, { status: 401 });
+  const body = await req.json().catch(() => null);
+  const apiKey = config.ai.apiKey;
+  if (!apiKey) return Response.json({ error: "The administrator needs to configure MUAPIAPP_API_KEY." }, { status: 503 });
+  const { email } = session.user;
+  const origin = process.env.NODE_ENV === "development" ? req.url : config.auth.url;
+  if (!URL.canParse(origin)) return Response.json({ error: "Check the configured app URL." }, { status: 503 });
+  const result = await connectSocial({
+    platform: body?.platform, email, apiKey, owner: isOwner(email),
+    accountName: typeof body?.accountName === "string" ? body.accountName.trim() : "",
+    redirect: new URL("/integrations", origin).href,
+  });
+  return result.url ? Response.json(result) : Response.json({ error: result.error }, { status: result.status });
 }

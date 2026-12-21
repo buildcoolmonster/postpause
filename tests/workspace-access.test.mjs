@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { listAccounts, publishingAccount, OWNER_ACCOUNTS } from "../src/lib/integrations/social-manager.js";
+import { connectSocial } from "../src/lib/integrations/connect.js";
 import { MediaStore } from "../src/lib/media-store.js";
 import { processQueue } from "../src/lib/publishing-queue.js";
 
@@ -36,6 +37,7 @@ test("Neon signup, verification and login work independently of the owner email"
   t.mock.method(globalThis, "fetch", async url => {
     assert.equal(new URL(url).hostname, "auth.example.invalid");
     if (throttle) return Response.json({ message: "limited" }, { status: 429 });
+    if (url.endsWith("/email-otp/reset-password")) return Response.json({ success: true });
     if (url.endsWith("/verify-email")) user.emailVerified = true;
     return Response.json({ user, session: { id: "test" } });
   });
@@ -52,10 +54,19 @@ test("Neon signup, verification and login work independently of the owner email"
   assert.match((await submit("signup", "1234567890123456")).error, /predictable/);
   assert.equal(fetch.mock.calls.length, 0);
   throttle = true;
-  for (const mode of ["login", "signup", "verify", "resend"]) {
+  for (const mode of ["login", "signup", "verify", "resend", "forgot"]) {
     assert.match((await submit(mode)).error, /Too many attempts/);
   }
   throttle = false;
+  assert.deepEqual(await submit("forgot"), { resetRequested: true });
+  const lastRequest = () => fetch.mock.calls.at(-1).arguments;
+  assert.equal(JSON.parse(lastRequest()[1].body).type, "forget-password");
+  assert.match((await submit("reset", "short")).error, /15 characters/);
+  assert.deepEqual(await submit("reset", "example test passphrase"), { passwordChanged: true });
+  assert.match(lastRequest()[0], /email-otp\/reset-password$/);
+  assert.deepEqual(JSON.parse(lastRequest()[1].body), {
+    email: user.email, otp: "123456", password: "example test passphrase",
+  });
   assert.deepEqual(await submit("signup"), { verify: true });
   assert.equal(await getVerifiedSession(), null);
   assert.deepEqual(await submit("resend"), { sent: true });
@@ -105,4 +116,28 @@ test("only an explicit global run can check the queue without a user ID", async 
   await processQueue({ db, apiKey: "test", allUsers: true });
   assert.equal(queries.length, 2);
   assert.ok(queries.every(query => !("userId" in query) && query.platform.not === "calendar"));
+});
+
+test("MuAPI connection errors stay private and only owners can use the shared fallback", async t => {
+  const options = { platform: "linkedin", email: "member@example.invalid", apiKey: "test", redirect: "https://example.invalid/integrations" };
+  t.mock.method(console, "warn", () => {});
+  let status = 404;
+  const fetchMock = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(init.redirect, "manual");
+    if (url.startsWith("https://muapi.ai/")) return Response.redirect("https://example.invalid/owner", 307);
+    assert.equal(JSON.parse(init.body).external_user_id, options.email);
+    if (status === 200) return Response.json({ url: "https://example.invalid/member" });
+    return new Response("private provider details", { status });
+  });
+  assert.match((await connectSocial(options)).error, /LinkedIn/);
+  assert.equal(fetchMock.mock.calls.length, 1);
+  assert.equal((await connectSocial({ ...options, owner: true })).url, "https://example.invalid/owner");
+  status = 401;
+  assert.match((await connectSocial(options)).error, /API key/);
+  status = 429;
+  assert.equal((await connectSocial({ ...options, owner: true })).status, 429);
+  status = 500;
+  assert.doesNotMatch((await connectSocial(options)).error, /private/);
+  status = 200;
+  assert.equal((await connectSocial(options)).url, "https://example.invalid/member");
 });

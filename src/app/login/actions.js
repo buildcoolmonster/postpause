@@ -32,6 +32,14 @@ export async function authenticate(form) {
   try {
     const auth = neonAuth();
     if (!auth) return unavailable;
+    if (mode === "forgot") {
+      const { error } = await auth.emailOtp.sendVerificationOtp({ email, type: "forget-password" });
+      // Keep the same response for registered and unknown addresses.
+      if (error && error.code !== "USER_NOT_FOUND") {
+        return failure(error, "Could not request a reset code. Please try again.");
+      }
+      return { resetRequested: true };
+    }
     if (mode === "verify") {
       if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit code." };
       const { error } = await auth.emailOtp.verifyEmail({ email, otp: code });
@@ -45,9 +53,15 @@ export async function authenticate(form) {
     if (typeof password !== "string" || !password || password.length > 128) {
       return { error: "Enter a password of up to 128 characters." };
     }
-    if (mode === "signup") {
+    if (mode === "signup" || mode === "reset") {
       const issue = signupPasswordError(password, email);
       if (issue) return { error: issue };
+      if (mode === "reset") {
+        if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit reset code." };
+        const { data, error } = await auth.emailOtp.resetPassword({ email, otp: code, password });
+        if (error || !data?.success) return failure(error, "Could not reset your password. Check the code or request a new one.");
+        return { passwordChanged: true };
+      }
       const { error } = await auth.signUp.email({ email, password, name: email.split("@")[0] });
       if (error) return failure(error, "Unable to create the account. If registered, log in.");
       return { verify: true };

@@ -1,5 +1,6 @@
 "use client";
 
+import toast from "react-hot-toast";
 import { useCallback, useEffect, useState } from "react";
 import { useSession, signIn } from "@/lib/session-client";
 import { FaYoutube, FaInstagram, FaFacebook, FaLinkedin, FaPinterest } from "react-icons/fa";
@@ -196,19 +197,18 @@ export default function IntegrationsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           platform: platform.key,
-          accountName: label,
-          redirectUrl: window.location.href
+          accountName: label
         })
       });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
       } else {
-        alert(data.error || "Failed to initiate connection");
+        toast.error(data.error || "Failed to initiate connection");
       }
     } catch (err) {
       console.error(err);
-      alert(`Error connecting ${platform.name} account`);
+      toast.error(`Error connecting ${platform.name} account`);
     }
   };
 
